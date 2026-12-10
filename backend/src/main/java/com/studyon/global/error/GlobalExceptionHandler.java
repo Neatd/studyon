@@ -1,6 +1,8 @@
 package com.studyon.global.error;
 
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.core.Ordered;
+import org.springframework.core.annotation.Order;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
@@ -21,8 +23,12 @@ import java.util.Map;
  *   "detail": "스터디 정원이 가득 찼습니다.", "code": "STUDY_FULL"
  * }
  * (기존 코드는 상황마다 400 + "no session", 200 + null, 500 NPE 등 응답이 제각각이었음)
+ *
+ * HIGHEST_PRECEDENCE: Spring Boot 가 등록하는 기본 ProblemDetail 핸들러보다 먼저 실행되어야
+ * 입력값 검증 오류에도 code / errors 필드가 붙는다.
  */
 @Slf4j
+@Order(Ordered.HIGHEST_PRECEDENCE)
 @RestControllerAdvice
 public class GlobalExceptionHandler {
 
@@ -56,10 +62,10 @@ public class GlobalExceptionHandler {
     }
 
     @ExceptionHandler(Exception.class)
-    public ResponseEntity<ProblemDetail> handleUnexpected(Exception e) throws Exception {
-        // 404(정적 리소스 없음), 405 등 Spring MVC 가 처리할 예외는 그대로 넘겨 기본 ProblemDetail 처리를 받는다
-        if (e instanceof org.springframework.web.ErrorResponse) {
-            throw e;
+    public ResponseEntity<ProblemDetail> handleUnexpected(Exception e) {
+        // 404(없는 경로), 405(지원하지 않는 메서드) 등 Spring MVC 예외는 원래 상태 코드와 ProblemDetail 을 그대로 사용
+        if (e instanceof org.springframework.web.ErrorResponse errorResponse) {
+            return ResponseEntity.status(errorResponse.getStatusCode()).body(errorResponse.getBody());
         }
         log.error("Unexpected error", e);
         return toResponse(ErrorCode.INTERNAL_ERROR, ErrorCode.INTERNAL_ERROR.message(), null);
