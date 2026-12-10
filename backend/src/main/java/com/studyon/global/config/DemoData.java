@@ -3,7 +3,9 @@ package com.studyon.global.config;
 import com.studyon.auth.dto.AuthDtos.SignupRequest;
 import com.studyon.auth.service.AuthService;
 import com.studyon.member.domain.Category;
+import com.studyon.member.domain.Member;
 import com.studyon.member.domain.MemberRepository;
+import com.studyon.member.domain.Terms;
 import com.studyon.study.domain.StudyRepository;
 import com.studyon.study.dto.StudyDtos.StudyDetail;
 import com.studyon.study.dto.StudyDtos.StudyRequest;
@@ -61,7 +63,12 @@ public class DemoData implements ApplicationRunner {
         var existing = memberRepository.findByEmail("demo@studyon.dev");
         if (existing.isPresent()) {
             // 이미 만들어진 데모 계정에도 나중에 추가된 기능의 데모 데이터를 채운다
-            ensureSubjects(existing.get().getId());
+            Member demo = existing.get();
+            if (!demo.hasAgreedTerms(Terms.CURRENT_VERSION)) {
+                // 약관 기능보다 먼저 만든 데모 계정이 방문자마다 동의 화면에 걸리지 않도록
+                demo.agreeTerms(Terms.CURRENT_VERSION, LocalDateTime.now(clock), false);
+            }
+            ensureSubjects(demo.getId());
             return;
         }
         Long demo = authService.signup(SignupRequest.agreed("demo@studyon.dev", PASSWORD, "데모유저", Set.of(Category.IT_PROGRAMMING))).id();
