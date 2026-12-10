@@ -3,6 +3,7 @@ import type { Page, Route } from '@playwright/test'
 /** 테스트용 가짜 백엔드. 로그인 전에는 refresh 가 401 이고, 로그인하면 토큰을 준다. */
 export async function mockApi(page: Page, options: { termsAgreed?: boolean } = {}) {
   let loggedIn = false
+  let joined = false
   const exams: { id: number; title: string; examDate: string; subjectId: null; dDay: number }[] = []
   const member = {
     id: 1,
@@ -113,6 +114,41 @@ export async function mockApi(page: Page, options: { termsAgreed?: boolean } = {
       exams.push(exam)
       return json(route, 201, exam)
     }
+    const studyOf = (myRole: string | null) => ({
+      id: 7,
+      name: '매일 알고리즘',
+      description: '하루 한 문제',
+      category: { code: 'IT_PROGRAMMING', label: '개발/프로그래밍' },
+      memberCount: myRole ? 3 : 2,
+      maxMembers: 8,
+      full: false,
+      leader: { id: 2, nickname: '김코딩' },
+      createdAt: '2026-12-01T09:00:00',
+      myRole,
+    })
+    if (path === '/auth/signup' && method === 'POST') return json(route, 201, member)
+    if (path === '/members/me' && method === 'PATCH') {
+      Object.assign(member, route.request().postDataJSON())
+      return json(route, 200, member)
+    }
+    if (path === '/members/me/goal' && method === 'PATCH') {
+      member.dailyGoalMinutes = (route.request().postDataJSON() as { dailyGoalMinutes: number }).dailyGoalMinutes
+      return json(route, 200, member)
+    }
+    if (path === '/studies/recommended') {
+      return json(route, 200, joined ? [] : [{ study: studyOf(null), reasons: ['관심 분야 · 개발/프로그래밍', '이번 주 12시간 함께 공부'] }])
+    }
+    if (path === '/studies/7/members' && method === 'POST') {
+      joined = true
+      return json(route, 201, studyOf('MEMBER'))
+    }
+    if (path === '/studies/7') return json(route, 200, studyOf(joined ? 'MEMBER' : null))
+    if (path === '/invites/abcd2345' || path === '/invites/ABCD2345') return json(route, 200, studyOf(null))
+    if (path.startsWith('/invites/') && path.endsWith('/join') && method === 'POST') {
+      joined = true
+      return json(route, 201, studyOf('MEMBER'))
+    }
+    if (path.startsWith('/invites/')) return json(route, 404, { status: 404, code: 'INVALID_INVITE', detail: '초대 링크가 올바르지 않아요.' })
     if (path === '/coach/reports/latest') return route.fulfill({ status: 204, body: '' })
     if (path.startsWith('/studies/') || path.startsWith('/posts/')) return json(route, 200, emptyPage)
     return json(route, 404, { status: 404 })

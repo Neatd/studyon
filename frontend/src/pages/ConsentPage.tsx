@@ -15,9 +15,10 @@ export default function ConsentPage() {
 
   const onSubmit = () =>
     mutation.mutate(consent, {
-      onSuccess: () => {
+      onSuccess: (member) => {
         toast.success('환영해요! 이제 StudyOn 을 이용할 수 있어요.')
-        navigate('/', { replace: true })
+        // 관심 분야가 없으면(소셜 첫 가입) 온보딩으로
+        navigate(member.interests.length === 0 ? '/onboarding' : '/', { replace: true })
       },
       onError: (e) => toast.error(getErrorMessage(e)),
     })

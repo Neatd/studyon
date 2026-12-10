@@ -82,4 +82,13 @@ public interface StudyLogRepository extends JpaRepository<StudyLog, Long> {
     @Modifying(clearAutomatically = true, flushAutomatically = true)
     @Query("update StudyLog l set l.subjectId = null where l.subjectId = :subjectId")
     void detachSubject(@Param("subjectId") Long subjectId);
+
+    /** 스터디별 최근 집중 시간 합계 (추천에서 "활발한 스터디" 판단용) */
+    @Query("""
+            select l.study.id as studyId, sum(l.focusSeconds) as focusSeconds
+            from StudyLog l
+            where l.study.id in :studyIds and l.startedAt >= :from
+            group by l.study.id
+            """)
+    List<StudyActivityRow> sumByStudies(@Param("studyIds") java.util.Collection<Long> studyIds, @Param("from") LocalDateTime from);
 }

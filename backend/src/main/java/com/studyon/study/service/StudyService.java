@@ -12,20 +12,27 @@ import com.studyon.study.domain.StudyMember;
 import com.studyon.study.domain.StudyMemberRepository;
 import com.studyon.study.domain.StudyRepository;
 import com.studyon.study.domain.StudyRole;
+import com.studyon.study.dto.StudyDtos.InviteCodeResponse;
+import com.studyon.study.dto.StudyDtos.RecommendedStudy;
 import com.studyon.study.dto.StudyDtos.StudyDetail;
 import com.studyon.study.dto.StudyDtos.StudyMemberResponse;
 import com.studyon.study.dto.StudyDtos.StudyRequest;
 import com.studyon.study.dto.StudyDtos.StudySummary;
+import com.studyon.studylog.domain.StudyActivityRow;
 import com.studyon.studylog.domain.StudyLogRepository;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 
 import java.time.Clock;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
@@ -38,6 +45,8 @@ public class StudyService {
     private final PostRepository postRepository;
     private final StudyLogRepository studyLogRepository;
     private final StudyAccess studyAccess;
+    private static final int CANDIDATE_LIMIT = 200;
+
     private final Clock clock;
 
     @Transactional
@@ -121,6 +130,68 @@ public class StudyService {
         study.increaseMemberCount();
         studyMemberRepository.save(new StudyMember(study, member, StudyRole.MEMBER, LocalDateTime.now(clock)));
         return getDetail(studyId, memberId);
+    }
+
+    /**
+     * 관심 분야와 최근 활동량으로 고른 추천 스터디.
+     * 후보는 최근 만든 가입 가능 스터디 최대 200개 (스터디 수가 아주 많아지면 카테고리별 후보 조회로 바꾼다)
+     */
+    public List<RecommendedStudy> recommended(Long memberId, int limit) {
+        Member member = memberRepository.findById(memberId)
+                .orElseThrow(() -> new BusinessException(ErrorCode.MEMBER_NOT_FOUND));
+        List<Study> candidates = studyRepository.findJoinableCandidates(memberId, PageRequest.of(0, CANDIDATE_LIMIT));
+        if (candidates.isEmpty()) {
+            return List.of();
+        }
+        LocalDateTime weekAgo = LocalDate.now(clock).minusDays(6).atStartOfDay();
+        Map<Long, Long> activity = studyLogRepository.sumByStudies(candidates.stream().map(Study::getId).toList(), weekAgo)
+                .stream()
+                .collect(Collectors.toMap(StudyActivityRow::getStudyId, StudyActivityRow::getFocusSeconds));
+        return StudyRecommender.rank(candidates, member.getInterests(), activity, Math.clamp(limit, 1, 20)).stream()
+                .map(sc -> new RecommendedStudy(StudySummary.from(sc.study()), sc.reasons()))
+                .toList();
+    }
+
+    /** 스터디원이면 누구나 초대 링크를 받을 수 있다 (없으면 이때 만든다) */
+    @Transactional
+    public InviteCodeResponse inviteCode(Long studyId, Long memberId) {
+        Study study = studyAccess.requireMember(studyId, memberId).getStudy();
+        if (study.getInviteCode() == null) {
+            study.changeInviteCode(newInviteCode());
+        }
+        return new InviteCodeResponse(study.getInviteCode());
+    }
+
+    /** 스터디장만: 새 코드로 바꿔 예전 링크를 무효화 (링크가 원치 않는 곳에 퍼졌을 때) */
+    @Transactional
+    public InviteCodeResponse regenerateInviteCode(Long studyId, Long memberId) {
+        Study study = studyAccess.requireLeader(studyId, memberId);
+        study.changeInviteCode(newInviteCode());
+        return new InviteCodeResponse(study.getInviteCode());
+    }
+
+    public StudySummary findByInviteCode(String code) {
+        return StudySummary.from(studyByInvite(code));
+    }
+
+    @Transactional
+    public StudyDetail joinByInviteCode(String code, Long memberId) {
+        return join(studyByInvite(code).getId(), memberId);
+    }
+
+    private Study studyByInvite(String code) {
+        return studyRepository.findByInviteCode(InviteCodes.normalize(code))
+                .orElseThrow(() -> new BusinessException(ErrorCode.INVALID_INVITE));
+    }
+
+    private String newInviteCode() {
+        for (int i = 0; i < 5; i++) {
+            String code = InviteCodes.generate();
+            if (!studyRepository.existsByInviteCode(code)) {
+                return code;
+            }
+        }
+        throw new IllegalStateException("초대 코드를 만들지 못했습니다.");
     }
 
     @Transactional

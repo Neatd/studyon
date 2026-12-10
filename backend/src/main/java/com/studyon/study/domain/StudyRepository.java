@@ -67,4 +67,18 @@ public interface StudyRepository extends JpaRepository<Study, Long> {
             where s.id in (select sm.study.id from StudyMember sm where sm.member.id = :memberId)
             """)
     void decreaseMemberCountOfJoinedStudies(@Param("memberId") Long memberId);
+
+    @Query("select s from Study s join fetch s.leader where s.inviteCode = :code")
+    Optional<Study> findByInviteCode(@Param("code") String code);
+
+    boolean existsByInviteCode(String inviteCode);
+
+    /** 추천 후보: 내가 가입하지 않았고 자리가 남은 스터디 (최근 만든 순) */
+    @Query("""
+            select s from Study s join fetch s.leader
+            where s.id not in (select sm.study.id from StudyMember sm where sm.member.id = :memberId)
+              and s.memberCount < s.maxMembers
+            order by s.createdAt desc
+            """)
+    List<Study> findJoinableCandidates(@Param("memberId") Long memberId, Pageable pageable);
 }

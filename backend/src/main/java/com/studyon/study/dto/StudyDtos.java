@@ -11,6 +11,7 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 
 import java.time.LocalDateTime;
+import java.util.List;
 
 public final class StudyDtos {
 
@@ -89,5 +90,13 @@ public final class StudyDtos {
         public static StudyMemberResponse from(StudyMember sm) {
             return new StudyMemberResponse(sm.getMember().getId(), sm.getMember().getNickname(), sm.getRole(), sm.getJoinedAt());
         }
+    }
+
+    /** 추천 스터디 + 추천 이유 (예: "관심 분야 · 개발/프로그래밍", "이번 주 12시간 함께 공부") */
+    public record RecommendedStudy(StudySummary study, List<String> reasons) {
+    }
+
+    /** 초대 링크: 프론트 주소 /invite/{code} */
+    public record InviteCodeResponse(String code) {
     }
 }

@@ -210,3 +210,11 @@ export interface Exam {
   /** 시험까지 남은 날 (0 = 오늘) */
   dDay: number
 }
+
+// ── 추천 / 초대 ───────────────────────────────────────
+
+export interface RecommendedStudy {
+  study: StudySummary
+  /** 예: "관심 분야 · 개발/프로그래밍", "이번 주 12시간 함께 공부" */
+  reasons: string[]
+}

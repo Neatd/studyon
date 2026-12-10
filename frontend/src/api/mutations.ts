@@ -153,6 +153,24 @@ export function useDeleteStudy(studyId: number) {
   })
 }
 
+export function useJoinByInvite() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async (code: string) => (await api.post<StudyDetail>(`/invites/${code}/join`)).data,
+    onSuccess: (study) => {
+      queryClient.setQueryData(keys.study(study.id), study)
+      return queryClient.invalidateQueries({ queryKey: keys.studies })
+    },
+  })
+}
+
+export function useInviteCode(studyId: number) {
+  return useMutation({
+    mutationFn: async (regenerate: boolean) =>
+      (await api.post<{ code: string }>(`/studies/${studyId}/invite-code${regenerate ? '/regenerate' : ''}`)).data,
+  })
+}
+
 export function useJoinStudy() {
   const queryClient = useQueryClient()
   return useMutation({

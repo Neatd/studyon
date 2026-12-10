@@ -90,7 +90,7 @@ test('대시보드에서 과목별 공부 시간을 보고 시험 D-day 를 등�
   await page.getByRole('button', { name: '로그인' }).last().click()
 
   await expect(page.getByText('과목별 공부 시간')).toBeVisible()
-  await expect(page.getByText('알고리즘')).toBeVisible()
+  await expect(page.getByText('알고리즘', { exact: true })).toBeVisible()
 
   await page.getByRole('button', { name: '+ 추가' }).click()
   await page.getByLabel('시험 이름').fill('정보처리기사 필기')
@@ -99,4 +99,49 @@ test('대시보드에서 과목별 공부 시간을 보고 시험 D-day 를 등�
   await page.getByRole('button', { name: '저장' }).click()
   await expect(page.getByText('D-10')).toBeVisible()
   await expect(page.getByText('정보처리기사 필기')).toBeVisible()
+})
+
+test('가입하면 바로 로그인되어 온보딩(관심 분야 → 과목 → 추천 스터디)을 거친다', async ({ page }) => {
+  await mockApi(page)
+  await page.goto('/signup')
+  await page.getByLabel('이메일').fill('tester@studyon.dev')
+  await page.locator('input[name="password"]').fill('password1234')
+  await page.locator('input[name="passwordConfirm"]').fill('password1234')
+  await page.getByLabel('닉네임').fill('테스터')
+  await page.getByLabel('전체 동의').check()
+  await page.getByRole('button', { name: '가입하기' }).click()
+
+  await expect(page).toHaveURL(/\/onboarding$/)
+  await expect(page.getByRole('heading', { name: '어떤 공부를 하고 있나요?' })).toBeVisible()
+  await page.getByRole('button', { name: '다음' }).click()
+  await expect(page.getByRole('heading', { name: '무엇을 공부하나요?' })).toBeVisible()
+  await page.getByRole('button', { name: '다음' }).click()
+
+  await expect(page.getByText('이번 주 12시간 함께 공부')).toBeVisible()
+  await page.getByRole('button', { name: '가입', exact: true }).click()
+  await expect(page.getByText("'매일 알고리즘'에 가입했어요!")).toBeVisible()
+  await page.getByRole('button', { name: 'StudyOn 시작하기' }).click()
+  await expect(page.getByRole('heading', { name: /안녕하세요, 테스터님/ })).toBeVisible()
+})
+
+test('초대 링크로 들어오면 로그인 후 그 스터디에 바로 가입한다', async ({ page }) => {
+  await mockApi(page)
+  await page.goto('/invite/abcd2345')
+  await expect(page.getByRole('heading', { name: '스터디에 초대받았어요' })).toBeVisible()
+  await page.getByRole('link', { name: '이미 계정이 있어요' }).click()
+
+  await page.getByLabel('이메일').fill('tester@studyon.dev')
+  await page.getByLabel('비밀번호').fill('password1234')
+  await page.getByRole('button', { name: '로그인' }).last().click()
+
+  await expect(page).toHaveURL(/\/invite\/abcd2345$/)
+  await page.getByRole('button', { name: '초대 수락하고 가입하기' }).click()
+  await expect(page).toHaveURL(/\/studies\/7$/)
+  await expect(page.getByText('가입함')).toBeVisible()
+})
+
+test('잘못된 초대 링크는 안내를 보여준다', async ({ page }) => {
+  await mockApi(page)
+  await page.goto('/invite/WRONG123')
+  await expect(page.getByText('초대 링크가 올바르지 않거나 만료되었어요')).toBeVisible()
 })

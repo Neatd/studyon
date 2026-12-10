@@ -4,7 +4,7 @@ import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { toast } from 'sonner'
 import { getErrorMessage } from '@/api/client'
-import { useDeleteStudy, useJoinStudy, useLeaveStudy } from '@/api/mutations'
+import { useDeleteStudy, useInviteCode, useJoinStudy, useLeaveStudy } from '@/api/mutations'
 import { studyMembersQuery, studyPostsQuery, studyQuery } from '@/api/queries'
 import type { StudyDetail } from '@/api/types'
 import { Pagination } from '@/components/Pagination'
@@ -89,6 +89,7 @@ function StudyHeader({ study }: { study: StudyDetail }) {
             {study.full ? '정원이 가득 찼어요' : '스터디 가입하기'}
           </Button>
         )}
+        {study.myRole && <InviteButton studyId={study.id} isLeader={study.myRole === 'LEADER'} />}
         {study.myRole === 'MEMBER' && (
           <Button variant="ghost" onClick={onLeave} loading={leave.isPending}>
             탈퇴
@@ -192,5 +193,39 @@ function MemberList({ studyId }: { studyId: number }) {
         </Card>
       ))}
     </div>
+  )
+}
+
+/** 초대 링크 복사 (스터디원 누구나). 스터디장은 링크를 새로 만들어 예전 링크를 무효화할 수 있다 */
+function InviteButton({ studyId, isLeader }: { studyId: number; isLeader: boolean }) {
+  const invite = useInviteCode(studyId)
+
+  const copy = (regenerate: boolean) => {
+    if (regenerate && !window.confirm('새 링크를 만들면 예전 초대 링크는 더 이상 쓸 수 없어요. 계속할까요?')) return
+    invite.mutate(regenerate, {
+      onSuccess: async ({ code }) => {
+        const url = `${window.location.origin}/invite/${code}`
+        try {
+          await navigator.clipboard.writeText(url)
+          toast.success(regenerate ? '새 초대 링크를 복사했어요.' : '초대 링크를 복사했어요. 친구에게 보내보세요!')
+        } catch {
+          window.prompt('아래 링크를 복사해 보내주세요.', url)
+        }
+      },
+      onError: (e) => toast.error(getErrorMessage(e)),
+    })
+  }
+
+  return (
+    <>
+      <Button variant="secondary" onClick={() => copy(false)} loading={invite.isPending && invite.variables === false}>
+        🔗 초대 링크 복사
+      </Button>
+      {isLeader && (
+        <Button variant="ghost" size="sm" onClick={() => copy(true)} loading={invite.isPending && invite.variables === true}>
+          링크 새로 만들기
+        </Button>
+      )}
+    </>
   )
 }

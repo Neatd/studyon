@@ -1,10 +1,11 @@
 import { useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router'
-import { feedQuery, logSummaryQuery, myStudiesQuery, recruitingQuery } from '@/api/queries'
+import { feedQuery, logSummaryQuery, myStudiesQuery } from '@/api/queries'
 import type { StudyLogSummary } from '@/api/types'
 import { StudyCard } from '@/components/StudyCard'
 import { CoachCard } from '@/features/coach/CoachCard'
 import { GoalCard } from '@/features/goal/GoalCard'
+import { RecommendedStudies } from '@/features/recommend/RecommendedStudies'
 import { ExamCard } from '@/features/subject/ExamCard'
 import { SubjectStatsCard } from '@/features/subject/SubjectStatsCard'
 import { PostureReport } from '@/features/posture/PostureReport'
@@ -60,7 +61,6 @@ function Dashboard() {
   const member = useAuthStore((s) => s.member)
   const summary = useQuery(logSummaryQuery)
   const myStudies = useQuery(myStudiesQuery(0))
-  const recruiting = useQuery(recruitingQuery)
   const feed = useQuery(feedQuery)
 
   return (
@@ -141,13 +141,8 @@ function Dashboard() {
           </Card>
         </section>
         <section>
-          <SectionTitle title="지금 모집 중" to="/studies" />
-          <div className="grid gap-3 sm:grid-cols-2">
-            {recruiting.data?.content.slice(0, 4).map((s) => (
-              <StudyCard key={s.id} study={s} />
-            ))}
-          </div>
-          {recruiting.data?.content.length === 0 && <EmptyState title="모집 중인 스터디가 없어요" />}
+          <SectionTitle title="나에게 맞는 스터디" to="/studies" />
+          <RecommendedStudies compact />
         </section>
       </div>
     </div>

@@ -55,6 +55,10 @@ public class Study extends BaseTimeEntity {
     @JoinColumn(name = "leader_id", nullable = false)
     private Member leader;
 
+    /** 초대 코드. 처음 공유할 때 만들어지고, 스터디장이 새로 만들면 예전 링크는 무효가 된다 */
+    @Column(name = "invite_code", length = 12, unique = true)
+    private String inviteCode;
+
     public Study(String name, String description, Category category, int maxMembers, Member leader) {
         this.name = name;
         this.description = description;
@@ -94,5 +98,9 @@ public class Study extends BaseTimeEntity {
         if (memberCount > 0) {
             memberCount--;
         }
+    }
+
+    public void changeInviteCode(String inviteCode) {
+        this.inviteCode = inviteCode;
     }
 }

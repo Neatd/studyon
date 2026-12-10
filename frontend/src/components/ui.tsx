@@ -37,16 +37,19 @@ export function LinkButton({
   variant,
   size,
   className,
+  state,
   children,
 }: {
   to: string
   variant?: ButtonVariant
   size?: ButtonSize
   className?: string
+  /** 로그인 후 돌아올 곳 같은 라우터 state */
+  state?: unknown
   children: ReactNode
 }) {
   return (
-    <Link to={to} className={buttonClass(variant, size, className)}>
+    <Link to={to} state={state} className={buttonClass(variant, size, className)}>
       {children}
     </Link>
   )

@@ -63,7 +63,7 @@ export default function LoginPage() {
       </Card>
       <p className="mt-6 text-center text-sm text-slate-500">
         아직 계정이 없나요?{' '}
-        <Link to="/signup" className="font-semibold text-brand-600 hover:underline">
+        <Link to="/signup" state={{ from: (location.state as { from?: string } | null)?.from }} className="font-semibold text-brand-600 hover:underline">
           회원가입
         </Link>
       </p>

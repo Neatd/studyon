@@ -13,6 +13,8 @@ const LoginPage = lazy(() => import('./pages/LoginPage'))
 const SignupPage = lazy(() => import('./pages/SignupPage'))
 const OAuthCallbackPage = lazy(() => import('./pages/OAuthCallbackPage'))
 const ConsentPage = lazy(() => import('./pages/ConsentPage'))
+const OnboardingPage = lazy(() => import('./pages/OnboardingPage'))
+const InvitePage = lazy(() => import('./pages/InvitePage'))
 const ForgotPasswordPage = lazy(() => import('./pages/PasswordResetPages').then((m) => ({ default: m.ForgotPasswordPage })))
 const ResetPasswordPage = lazy(() => import('./pages/PasswordResetPages').then((m) => ({ default: m.ResetPasswordPage })))
 const TermsPage = lazy(() => import('./pages/legal/LegalPage').then((m) => ({ default: m.TermsPage })))
@@ -50,6 +52,7 @@ export const router = createBrowserRouter([
       { path: '/studies/:studyId', element: <StudyDetailPage /> },
       { path: '/ranking', element: <RankingPage /> },
       { path: '/terms', element: <TermsPage /> },
+      { path: '/invite/:code', element: <InvitePage /> },
       { path: '/forgot-password', element: <ForgotPasswordPage /> },
       { path: '/reset-password', element: <ResetPasswordPage /> },
       { path: '/privacy', element: <PrivacyPage /> },
@@ -68,6 +71,7 @@ export const router = createBrowserRouter([
           { path: '/my/profile', element: <MyPage /> },
           { path: '/focus', element: <FocusRoomPage /> },
           { path: '/consent', element: <ConsentPage /> },
+          { path: '/onboarding', element: <OnboardingPage /> },
         ],
       },
       { path: '*', element: <NotFoundPage /> },

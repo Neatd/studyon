@@ -5,6 +5,8 @@ import com.studyon.global.common.Pages;
 import com.studyon.global.security.LoginMember;
 import com.studyon.member.domain.Category;
 import com.studyon.study.dto.StudyDtos.CategoryResponse;
+import com.studyon.study.dto.StudyDtos.InviteCodeResponse;
+import com.studyon.study.dto.StudyDtos.RecommendedStudy;
 import com.studyon.study.dto.StudyDtos.StudyDetail;
 import com.studyon.study.dto.StudyDtos.StudyMemberResponse;
 import com.studyon.study.dto.StudyDtos.StudyRequest;
@@ -65,6 +67,37 @@ public class StudyController {
     }
 
     @Operation(summary = "내 스터디")
+    @Operation(summary = "추천 스터디", description = "관심 분야 + 최근 7일 스터디원 집중 시간으로 점수를 매기고, 추천 이유를 함께 준다")
+    @GetMapping("/studies/recommended")
+    public List<RecommendedStudy> recommended(@LoginMember Long memberId, @RequestParam(defaultValue = "6") int size) {
+        return studyService.recommended(memberId, size);
+    }
+
+    @Operation(summary = "초대 코드 조회 (스터디원)", description = "없으면 새로 만든다. 프론트 링크: /invite/{code}")
+    @PostMapping("/studies/{studyId}/invite-code")
+    public InviteCodeResponse inviteCode(@PathVariable Long studyId, @LoginMember Long memberId) {
+        return studyService.inviteCode(studyId, memberId);
+    }
+
+    @Operation(summary = "초대 코드 새로 만들기 (스터디장)", description = "예전 링크는 더 이상 쓸 수 없다")
+    @PostMapping("/studies/{studyId}/invite-code/regenerate")
+    public InviteCodeResponse regenerateInviteCode(@PathVariable Long studyId, @LoginMember Long memberId) {
+        return studyService.regenerateInviteCode(studyId, memberId);
+    }
+
+    @Operation(summary = "초대 링크로 스터디 미리보기", description = "로그인하지 않아도 볼 수 있다")
+    @GetMapping("/invites/{code}")
+    public StudySummary invite(@PathVariable String code) {
+        return studyService.findByInviteCode(code);
+    }
+
+    @Operation(summary = "초대 링크로 가입")
+    @PostMapping("/invites/{code}/join")
+    @ResponseStatus(HttpStatus.CREATED)
+    public StudyDetail joinByInvite(@PathVariable String code, @LoginMember Long memberId) {
+        return studyService.joinByInviteCode(code, memberId);
+    }
+
     @GetMapping("/studies/me")
     public PageResponse<StudySummary> myStudies(@LoginMember Long memberId,
                                                 @RequestParam(defaultValue = "0") int page,

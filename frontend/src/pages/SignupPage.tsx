@@ -1,11 +1,11 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useState } from 'react'
 import { Controller, useForm } from 'react-hook-form'
-import { Link, useNavigate } from 'react-router'
+import { Link, useLocation, useNavigate } from 'react-router'
 import { toast } from 'sonner'
 import { z } from 'zod'
 import { getErrorMessage } from '@/api/client'
-import { useSignup } from '@/api/mutations'
+import { useLogin, useSignup } from '@/api/mutations'
 import type { CategoryCode } from '@/api/types'
 import { CategoryChips } from '@/components/CategoryChips'
 import { EMPTY_CONSENT, requiredConsentGiven } from '@/components/consent'
@@ -30,6 +30,8 @@ type FormValues = z.infer<typeof schema>
 export default function SignupPage() {
   const navigate = useNavigate()
   const signup = useSignup()
+  const login = useLogin()
+  const from = (useLocation().state as { from?: string } | null)?.from
   const [consent, setConsent] = useState(EMPTY_CONSENT)
   const {
     register,
@@ -45,10 +47,18 @@ export default function SignupPage() {
     signup.mutate(
       { email, password, nickname, interests: interests as CategoryCode[], ...consent },
       {
-        onSuccess: () => {
-          toast.success('회원가입이 완료되었습니다. 로그인해주세요.')
-          navigate('/login')
-        },
+        onSuccess: () =>
+          login.mutate(
+            { email, password },
+            {
+              onSuccess: () => {
+                toast.success('가입을 환영해요! 🎉')
+                navigate(from ?? '/onboarding', { replace: true })
+              },
+              // 자동 로그인이 실패해도 가입은 끝났으니 로그인 화면으로
+              onError: () => navigate('/login', { state: { from } }),
+            },
+          ),
       },
     ),
   )
@@ -95,7 +105,7 @@ export default function SignupPage() {
             type="submit"
             className="w-full"
             size="lg"
-            loading={signup.isPending}
+            loading={signup.isPending || login.isPending}
             disabled={!requiredConsentGiven(consent)}
           >
             가입하기
@@ -104,7 +114,7 @@ export default function SignupPage() {
       </Card>
       <p className="mt-6 text-center text-sm text-slate-500">
         이미 계정이 있나요?{' '}
-        <Link to="/login" className="font-semibold text-brand-600 hover:underline">
+        <Link to="/login" state={{ from }} className="font-semibold text-brand-600 hover:underline">
           로그인
         </Link>
       </p>

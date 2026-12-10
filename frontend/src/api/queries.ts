@@ -18,6 +18,7 @@ import type {
   StudyMember,
   StudySummary,
   Exam,
+  RecommendedStudy,
   Subject,
   SubjectStats,
 } from './types'
@@ -44,6 +45,8 @@ export const keys = {
   goalStatus: ['study-logs', 'goal-status'] as const,
   coachLatest: ['coach', 'latest'] as const,
   myLogs: (page: number) => ['study-logs', 'me', page] as const,
+  recommended: ['studies', 'recommended'] as const,
+  invite: (code: string) => ['invites', code] as const,
   subjects: ['subjects'] as const,
   subjectStats: (days: number) => ['subjects', 'stats', days] as const,
   exams: ['exams'] as const,
@@ -164,3 +167,15 @@ export const examsQuery = queryOptions({
   queryKey: keys.exams,
   queryFn: async () => (await api.get<Exam[]>('/exams')).data,
 })
+
+export const recommendedQuery = queryOptions({
+  queryKey: keys.recommended,
+  queryFn: async () => (await api.get<RecommendedStudy[]>('/studies/recommended', { params: { size: 6 } })).data,
+})
+
+export const inviteQuery = (code: string) =>
+  queryOptions({
+    queryKey: keys.invite(code),
+    queryFn: async () => (await api.get<StudySummary>(`/invites/${code}`)).data,
+    retry: false,
+  })
