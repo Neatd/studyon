@@ -20,6 +20,7 @@ import type {
   AppNotification,
   Exam,
   RecommendedStudy,
+  StudyBoard,
   Subject,
   SubjectStats,
 } from './types'
@@ -47,6 +48,7 @@ export const keys = {
   coachLatest: ['coach', 'latest'] as const,
   myLogs: (page: number) => ['study-logs', 'me', page] as const,
   recommended: ['studies', 'recommended'] as const,
+  studyBoard: (id: number) => ['studies', id, 'board'] as const,
   invite: (code: string) => ['invites', code] as const,
   notifications: ['notifications'] as const,
   unreadCount: ['notifications', 'unread-count'] as const,
@@ -204,3 +206,10 @@ export const presenceQuery = queryOptions({
   refetchInterval: 30_000,
   staleTime: 10_000,
 })
+
+export const studyBoardQuery = (studyId: number) =>
+  queryOptions({
+    queryKey: keys.studyBoard(studyId),
+    queryFn: async () => (await api.get<StudyBoard>(`/studies/${studyId}/board`)).data,
+    refetchInterval: 60_000, // "공부 중" 표시를 1분마다 갱신
+  })

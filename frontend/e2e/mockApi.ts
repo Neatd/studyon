@@ -129,6 +129,7 @@ export async function mockApi(page: Page, options: { termsAgreed?: boolean } = {
       leader: { id: 2, nickname: '김코딩' },
       createdAt: '2026-12-01T09:00:00',
       myRole,
+      weeklyGoalMinutes: 600,
     })
     if (path === '/auth/signup' && method === 'POST') return json(route, 201, member)
     if (path === '/members/me' && method === 'PATCH') {
@@ -145,6 +146,20 @@ export async function mockApi(page: Page, options: { termsAgreed?: boolean } = {
     if (path === '/studies/7/members' && method === 'POST') {
       joined = true
       return json(route, 201, studyOf('MEMBER'))
+    }
+    if (path === '/studies/7/board') {
+      return json(route, 200, {
+        weekStart: '2026-12-07',
+        weekEnd: '2026-12-13',
+        weeklyGoalMinutes: 600,
+        totalWeekSeconds: 54000,
+        achievedMembers: 1,
+        studyingNow: 1,
+        members: [
+          { memberId: 3, nickname: '열공러', role: 'MEMBER', weekSeconds: 39600, todaySeconds: 7200, goalPercent: 110, studyingNow: true, lastStudiedAt: '2026-12-10T22:00:00' },
+          { memberId: 1, nickname: '테스터', role: 'MEMBER', weekSeconds: 14400, todaySeconds: 1800, goalPercent: 40, studyingNow: false, lastStudiedAt: '2026-12-10T20:00:00' },
+        ],
+      })
     }
     if (path === '/studies/7/members') {
       return json(route, 200, [{ memberId: 2, nickname: '김코딩', role: 'LEADER', joinedAt: '2026-12-01T09:00:00' }])

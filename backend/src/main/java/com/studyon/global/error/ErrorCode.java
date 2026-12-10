@@ -34,6 +34,7 @@ public enum ErrorCode {
     NOT_STUDY_LEADER(HttpStatus.FORBIDDEN, "스터디장만 할 수 있습니다."),
     LEADER_CANNOT_LEAVE(HttpStatus.CONFLICT, "스터디장은 스터디를 탈퇴할 수 없습니다. 스터디를 삭제해주세요."),
     INVALID_INVITE(HttpStatus.NOT_FOUND, "초대 링크가 올바르지 않거나 만료되었어요. 스터디원에게 새 링크를 요청해주세요."),
+    INVALID_WEEKLY_GOAL(HttpStatus.BAD_REQUEST, "주간 목표는 1시간 ~ 70시간 사이로 정해주세요."),
     MAX_MEMBERS_TOO_SMALL(HttpStatus.BAD_REQUEST, "정원은 현재 인원보다 적을 수 없습니다."),
 
     // 게시글

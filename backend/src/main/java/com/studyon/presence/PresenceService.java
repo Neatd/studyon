@@ -44,6 +44,11 @@ public class PresenceService {
         return (int) lastSeen.values().stream().filter(t -> t.isAfter(threshold)).count();
     }
 
+    public boolean isStudying(Long memberId) {
+        Instant seen = lastSeen.get(memberId);
+        return seen != null && seen.isAfter(clock.instant().minus(TIMEOUT));
+    }
+
     /** 오래된 항목 정리 (메모리가 계속 늘지 않게) */
     @Scheduled(fixedDelay = 60_000)
     public void evictStale() {

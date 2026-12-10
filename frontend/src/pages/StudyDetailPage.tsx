@@ -8,6 +8,7 @@ import { useDeleteStudy, useInviteCode, useJoinStudy, useLeaveStudy } from '@/ap
 import { studyMembersQuery, studyPostsQuery, studyQuery } from '@/api/queries'
 import type { StudyDetail } from '@/api/types'
 import { Pagination } from '@/components/Pagination'
+import { StudyBoardPanel } from '@/features/board/StudyBoardPanel'
 import { Badge, Button, Card, EmptyState, LinkButton, PageLoader } from '@/components/ui'
 import { formatDate, formatDateTime } from '@/lib/format'
 import { useAuthStore } from '@/stores/auth'
@@ -111,16 +112,21 @@ function StudyHeader({ study }: { study: StudyDetail }) {
 }
 
 function StudyTabs({ study }: { study: StudyDetail }) {
-  const [tab, setTab] = useState<'posts' | 'members'>(study.myRole ? 'posts' : 'members')
+  const [tab, setTab] = useState<'board' | 'posts' | 'members'>(study.myRole ? 'board' : 'members')
+  const tabs = study.myRole
+    ? ([
+        ['board', '진행 현황'],
+        ['posts', '게시판'],
+        ['members', `멤버 ${study.memberCount}`],
+      ] as const)
+    : ([
+        ['posts', '게시판'],
+        ['members', `멤버 ${study.memberCount}`],
+      ] as const)
   return (
     <div>
       <div className="mb-4 flex gap-1 border-b border-slate-200">
-        {(
-          [
-            ['posts', '게시판'],
-            ['members', `멤버 ${study.memberCount}`],
-          ] as const
-        ).map(([key, label]) => (
+        {tabs.map(([key, label]) => (
           <button
             key={key}
             onClick={() => setTab(key)}
@@ -133,7 +139,9 @@ function StudyTabs({ study }: { study: StudyDetail }) {
           </button>
         ))}
       </div>
-      {tab === 'posts' ? <PostList study={study} /> : <MemberList studyId={study.id} />}
+      {tab === 'board' && <StudyBoardPanel study={study} />}
+      {tab === 'posts' && <PostList study={study} />}
+      {tab === 'members' && <MemberList studyId={study.id} />}
     </div>
   )
 }

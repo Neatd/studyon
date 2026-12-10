@@ -55,6 +55,10 @@ public class Study extends BaseTimeEntity {
     @JoinColumn(name = "leader_id", nullable = false)
     private Member leader;
 
+    /** 멤버 1인당 주간 목표(분). null 이면 목표 없음 */
+    @Column(name = "weekly_goal_minutes")
+    private Integer weeklyGoalMinutes;
+
     /** 초대 코드. 처음 공유할 때 만들어지고, 스터디장이 새로 만들면 예전 링크는 무효가 된다 */
     @Column(name = "invite_code", length = 12, unique = true)
     private String inviteCode;
@@ -102,5 +106,9 @@ public class Study extends BaseTimeEntity {
 
     public void changeInviteCode(String inviteCode) {
         this.inviteCode = inviteCode;
+    }
+
+    public void changeWeeklyGoal(Integer minutes) {
+        this.weeklyGoalMinutes = minutes;
     }
 }

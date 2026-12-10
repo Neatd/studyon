@@ -91,4 +91,18 @@ public interface StudyLogRepository extends JpaRepository<StudyLog, Long> {
             group by l.study.id
             """)
     List<StudyActivityRow> sumByStudies(@Param("studyIds") java.util.Collection<Long> studyIds, @Param("from") LocalDateTime from);
+
+    /** 스터디 진행 현황: 멤버별 이번 주 / 오늘 집중 시간과 마지막 공부 시각 (한 번의 GROUP BY) */
+    @Query("""
+            select l.member.id as memberId,
+                   sum(l.focusSeconds) as weekSeconds,
+                   sum(case when l.startedAt >= :today then l.focusSeconds else 0 end) as todaySeconds,
+                   max(l.endedAt) as lastStudiedAt
+            from StudyLog l
+            where l.member.id in :memberIds and l.startedAt >= :weekStart
+            group by l.member.id
+            """)
+    List<MemberWeekRow> sumWeekByMembers(@Param("memberIds") java.util.Collection<Long> memberIds,
+                                         @Param("weekStart") LocalDateTime weekStart,
+                                         @Param("today") LocalDateTime today);
 }

@@ -325,3 +325,13 @@ export function useReadNotification() {
     onSuccess: () => queryClient.invalidateQueries({ queryKey: keys.notifications }),
   })
 }
+
+export function useWeeklyGoal(studyId: number) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async (minutes: number | null) => {
+      await api.put(`/studies/${studyId}/weekly-goal`, { minutes })
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: keys.study(studyId) }),
+  })
+}

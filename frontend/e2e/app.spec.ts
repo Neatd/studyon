@@ -138,6 +138,12 @@ test('초대 링크로 들어오면 로그인 후 그 스터디에 바로 가입
   await page.getByRole('button', { name: '초대 수락하고 가입하기' }).click()
   await expect(page).toHaveURL(/\/studies\/7$/)
   await expect(page.getByText('가입함')).toBeVisible()
+
+  // 스터디원은 진행 현황판을 먼저 본다
+  await expect(page.getByRole('button', { name: '진행 현황' })).toBeVisible()
+  await expect(page.getByText('1 / 2명')).toBeVisible()
+  await expect(page.getByText('공부 중', { exact: true })).toBeVisible()
+  await expect(page.getByText('달성 ✓')).toBeVisible()
 })
 
 test('잘못된 초대 링크는 안내를 보여준다', async ({ page }) => {

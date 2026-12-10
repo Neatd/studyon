@@ -65,6 +65,8 @@ export interface StudySummary {
 }
 
 export interface StudyDetail extends StudySummary {
+  /** 멤버 1인당 주간 목표(분). 없으면 null */
+  weeklyGoalMinutes: number | null
   myRole: StudyRole | null
 }
 
@@ -231,4 +233,27 @@ export interface AppNotification {
   link: string | null
   read: boolean
   createdAt: string
+}
+
+// ── 스터디 진행 현황 ──────────────────────────────────
+
+export interface MemberProgress {
+  memberId: number
+  nickname: string
+  role: StudyRole
+  weekSeconds: number
+  todaySeconds: number
+  goalPercent: number | null
+  studyingNow: boolean
+  lastStudiedAt: string | null
+}
+
+export interface StudyBoard {
+  weekStart: string
+  weekEnd: string
+  weeklyGoalMinutes: number | null
+  totalWeekSeconds: number
+  achievedMembers: number
+  studyingNow: number
+  members: MemberProgress[]
 }

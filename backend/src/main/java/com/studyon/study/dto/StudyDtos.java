@@ -72,12 +72,13 @@ public final class StudyDtos {
             boolean full,
             LeaderResponse leader,
             LocalDateTime createdAt,
-            StudyRole myRole
+            StudyRole myRole,
+            Integer weeklyGoalMinutes
     ) {
         public static StudyDetail of(Study study, StudyRole myRole) {
             StudySummary s = StudySummary.from(study);
             return new StudyDetail(s.id(), s.name(), s.description(), s.category(), s.memberCount(),
-                    s.maxMembers(), s.full(), s.leader(), s.createdAt(), myRole);
+                    s.maxMembers(), s.full(), s.leader(), s.createdAt(), myRole, study.getWeeklyGoalMinutes());
         }
     }
 
