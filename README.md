@@ -13,9 +13,11 @@
 | 🔐 회원 / 인증 | JWT Access Token + HttpOnly 쿠키 Refresh Token (Rotation), Google·Kakao 소셜 로그인 ([설정](docs/SOCIAL_LOGIN.md)) |
 | 📚 스터디 | 개설 · 검색(카테고리/키워드) · 가입/탈퇴 · 정원 관리 · 스터디장 권한 |
 | 📝 게시판 | 스터디 멤버 전용 게시판, 작성자 수정 / 작성자·스터디장 삭제, 홈 피드 |
-| 🎥 화상 스터디 | LiveKit(WebRTC) 화상방, 스터디 멤버만 입장 토큰 발급 |
-| 🧍 실시간 자세 감지 | MediaPipe Pose 로 **브라우저 내 추론** — 어깨 기울어짐 / 고개 치우침 / 거북목 감지, 개인 기준 자세 보정 |
-| ⏱️ 학습 기록 | 집중 타이머(일시정지 제외), 자세 경고 횟수, 오늘/7일 통계 대시보드 |
+| 🎥 화상 스터디 | LiveKit(WebRTC) 화상방, 스터디 멤버만 입장 토큰 발급, **채팅**과 스터디원 **집중·자세 상태 공유** |
+| 🧍 실시간 자세 감지 | MediaPipe Pose 로 **브라우저 내 추론** — 6가지 자세 문제(어깨·고개 기울어짐, 고개 치우침, 거북목, 화면 거리, 구부정함) 판정, EMA 흔들림 보정, 4초 평균 기준 자세, 관절 오버레이 |
+| ⏱️ 학습 기록 | 집중 타이머(일시정지 제외), **세션 자세 점수**, 자세 문제별 횟수, 50분 휴식 알림, 오늘/7일 통계와 자세 리포트 |
+| 🎯 목표 · 연속 학습 | 하루 목표 시간과 달성률, 🔥 연속 학습일, 12주 잔디 캘린더 |
+| 🤖 AI 학습 코치 | 최근 7일 기록을 **Gemini** 가 분석한 주간 리포트 (출력 검증 + 실패 시 규칙 기반 대체, 하루 횟수 제한) |
 | 🏆 랭킹 | 일/주/월 개인·스터디 집중 시간 랭킹 (DB 집계) |
 
 ## 기술 스택
@@ -25,9 +27,10 @@
 | Backend | Java 21, Spring Boot 4.1, Spring Security 7 (OAuth2 Resource Server / JWT), Spring Data JPA (Hibernate), Flyway, springdoc-openapi |
 | Database | MySQL 8.4 (운영), H2 (로컬 실행 · 테스트) |
 | Frontend | React 19, TypeScript 7, Vite 8, TanStack Query v5, Zustand, React Router, React Hook Form + Zod, Tailwind CSS v4 |
-| Realtime / AI | LiveKit (WebRTC SFU), MediaPipe Tasks Vision (Pose Landmarker) |
+| Realtime / AI | LiveKit (WebRTC SFU), MediaPipe Tasks Vision (Pose Landmarker), Gemini API (REST 직접 호출) |
+| 관측성 / 보안 | Micrometer + Prometheus 지표, ECS JSON 로그 + requestId, IP별 요청 수 제한, OAuth2 Client (Google·Kakao) |
 | Infra / DevOps | AWS Lightsail, Docker, Docker Compose, Caddy(HTTPS), Nginx, GitHub Actions (CI/CD), GHCR |
-| Test | JUnit 5, MockMvc 통합 테스트, Vitest |
+| Test | JUnit 5 + MockMvc 통합 테스트, **Testcontainers(MySQL) 동시성 테스트**, Vitest 단위 테스트, **Playwright E2E** |
 
 ## 아키텍처
 
@@ -72,6 +75,7 @@ flowchart LR
 | 자세 판정 버그 | 한 방향만 검사, 픽셀(20px) 고정 기준 | 양방향 · 어깨 너비 대비 비율 · 개인 기준 자세 보정 |
 | 하드코딩된 가짜 통계 | 홈의 "0시간 32분", "4회" 고정 값 | 학습 기록 API + 7일 차트 |
 | API 주소 하드코딩 | 모든 파일에 `http://localhost:8080` | axios 인스턴스 + 환경변수, 401 시 자동 토큰 갱신 |
+| 테스트·배포 없음 | 수동 실행, 테스트 코드 없음 | 테스트 43개 + E2E 4개를 CI 에서 실행, 통과하면 Lightsail 자동 배포 |
 
 ## 설계 포인트 
 
@@ -117,6 +121,44 @@ MediaPipe Pose Landmarker(WASM/WebGPU)를 브라우저에서 실행해 영상이
 시각은 `Instant`(UTC)로 받아 서버의 `Clock`(Asia/Seoul)으로 변환해 "오늘" 계산이 서버 시간대에 의존하지 않도록 했습니다.
 </details>
 
+<details>
+<summary><b>AI 코치: LLM 을 믿지 않는 설계</b></summary>
+
+- 프롬프트에는 **서버가 계산한 숫자만** 넣고 닉네임·게시글 같은 사용자 입력은 넣지 않음 → 프롬프트 인젝션 여지 제거
+- JSON 응답 모드 + **출력 검증**(필드 누락, 타입, 길이, 항목 수) → 통과하지 못하면 **규칙 기반 리포트로 대체**(`source=RULE`)
+- 외부 API 호출 중에는 DB 트랜잭션을 잡지 않음 (통계 조회 / 저장을 짧은 트랜잭션으로 분리), 연결 5초·응답 20초 타임아웃
+- 하루 생성 횟수 제한으로 비용 상한을 둠, AI/RULE 별 응답 시간을 지표로 기록 → RULE 비율이 오르면 장애·검증 실패를 의심
+- 파서/검증은 네트워크 없이 단위 테스트 (`GeminiResponseParserTest`)
+</details>
+
+<details>
+<summary><b>자세 판정 알고리즘</b></summary>
+
+MediaPipe 의 코·눈·어깨 랜드마크(0~1 정규화 좌표)로 측정값 6개를 계산하고, 모두 **어깨 너비 대비 비율**로 바꿔 카메라 거리·해상도와 무관하게 만듭니다.
+
+| 판정 | 측정 | 기준 |
+|---|---|---|
+| 어깨 기울어짐 | 양 어깨를 이은 선의 각도 | 8° 초과 |
+| 고개 기울어짐 | 양 눈을 이은 선의 각도 | 12° 초과 |
+| 고개 치우침 | 코와 어깨 중심의 가로 거리 / 어깨 너비 | 0.3 초과 |
+| 거북목·고개 숙임 | 어깨 중심~코 높이 / 어깨 너비 | 기준 자세의 80% 미만 |
+| 화면에 너무 가까움 | 어깨 너비 | 기준 자세의 1.25배 초과 |
+| 구부정함 | 어깨 중심의 세로 위치 | 기준 자세보다 화면 높이 7% 이상 아래 (기준 자세가 있을 때만) |
+
+- 프레임마다 튀는 값을 **지수이동평균(EMA)** 으로 부드럽게 해서 오탐을 줄이고, 나쁜 자세가 **3초 이상** 이어질 때만 경고합니다.
+- "기준 잡기"는 4초 동안의 평균을 저장해 개인 체형·카메라 위치에 맞춥니다.
+- **자세 점수** = 자세를 판정할 수 있었던 시간 중 바른 자세였던 시간의 비율. 판정 규칙은 순수 함수로 분리해 단위 테스트(13개)로 검증합니다.
+</details>
+
+<details>
+<summary><b>운영: 작은 서버를 지키는 장치</b></summary>
+
+- **요청 수 제한**: 로그인·회원가입은 IP 당 1분 10회(브루트포스 방지), 나머지 API 300회. 서버 1대라 메모리 고정 윈도우로 충분하고, 여러 대가 되면 Redis 로 옮겨야 함
+- **requestId**: 모든 응답에 `X-Request-Id`, 같은 값이 JSON 로그에 남아 사용자 문의를 로그 한 줄로 추적
+- **비즈니스 지표**: 로그인 성공/실패, 학습 기록 수와 자세 점수 분포, AI 코치 응답 시간 → `/actuator/prometheus` (외부 차단)
+- **동시성 검증**: H2 는 잠금 동작이 MySQL 과 달라서, 비관적 락이 정원 초과를 막는지 Testcontainers 로 **진짜 MySQL 8.4** 에서 10명 동시 가입을 재현해 확인
+</details>
+
 ## ERD
 
 ```mermaid
@@ -136,6 +178,8 @@ erDiagram
         varchar email UK
         varchar password
         varchar nickname
+        varchar provider
+        int daily_goal_minutes
     }
     studies {
         bigint id PK
@@ -165,7 +209,10 @@ erDiagram
         datetime started_at
         int focus_seconds
         int posture_warnings
+        int posture_score
     }
+    study_logs ||--o{ study_log_posture_issues : has
+    members ||--o{ coach_reports : receives
 ```
 
 ## API
@@ -175,8 +222,9 @@ erDiagram
 | Method | Path | 설명 | 인증 |
 | --- | --- | --- | --- |
 | POST | `/api/auth/signup` · `/login` · `/refresh` · `/logout` | 회원가입 / 로그인 / 토큰 갱신 / 로그아웃 | - |
+| GET | `/api/auth/providers` · `/api/oauth2/authorization/{google\|kakao}` | 사용 가능한 소셜 로그인 / 소셜 로그인 시작 | - |
 | GET · PATCH · DELETE | `/api/members/me` | 내 정보 / 프로필 수정 / 탈퇴 | ✅ |
-| PATCH | `/api/members/me/password` | 비밀번호 변경 | ✅ |
+| PATCH | `/api/members/me/password` · `/api/members/me/goal` | 비밀번호 변경 / 하루 목표 시간 | ✅ |
 | GET | `/api/categories` | 카테고리 목록 | - |
 | GET · POST | `/api/studies` | 스터디 검색 / 개설 | 개설만 ✅ |
 | GET | `/api/studies/me` · `/recruiting` | 내 스터디 / 가입 가능한 스터디 | ✅ |
@@ -188,7 +236,9 @@ erDiagram
 | GET | `/api/posts/feed` | 내 스터디 새 글 | ✅ |
 | POST | `/api/studies/{id}/video-token` | 화상방 입장 토큰 (멤버) | ✅ |
 | POST · GET | `/api/study-logs` · `/api/study-logs/me` | 학습 기록 저장 / 목록 | ✅ |
-| GET | `/api/study-logs/me/summary` | 오늘 + 7일 통계 | ✅ |
+| GET | `/api/study-logs/me/summary` | 오늘 + 7일 통계, 자세 점수, 자세 문제별 횟수 | ✅ |
+| GET | `/api/study-logs/me/goal-status` | 목표 달성률, 연속 학습일, 12주 잔디 | ✅ |
+| POST · GET | `/api/coach/reports` · `/api/coach/reports/latest` | AI 코치 리포트 생성 / 최근 리포트 | ✅ |
 | GET | `/api/rankings/members` · `/studies` | 집중 시간 랭킹 (`period=DAY\|WEEK\|MONTH`) | - |
 
 에러 응답 예시 (RFC 9457):
@@ -239,11 +289,12 @@ docker compose up --build
 ### 테스트
 
 ```bash
-(cd backend && ./gradlew test)   # 통합 테스트(MockMvc + H2 + Flyway) + 도메인 단위 테스트
-(cd frontend && npm test)        # 자세 판정 로직 단위 테스트
+(cd backend && ./gradlew test)   # 통합(MockMvc + H2 + Flyway) + 단위 + Testcontainers(MySQL, Docker 필요) — 43개
+(cd frontend && npm test)        # 자세 판정 규칙 단위 테스트 — 13개
+(cd frontend && npm run test:e2e) # Playwright E2E (프로덕션 빌드 + API mock) — 4개
 ```
 
-GitHub Actions 가 push / PR 마다 백엔드 테스트와 프론트엔드 lint · test · build 를 실행합니다.
+GitHub Actions 가 push / PR 마다 백엔드 테스트와 프론트엔드 lint · 단위 테스트 · build · E2E 를 실행하고, 통과하면 Lightsail 에 자동 배포합니다.
 
 ## 프로젝트 구조
 
@@ -256,15 +307,21 @@ studyon/
 │     ├─ member/                # 회원
 │     ├─ study/                 # 스터디·멤버십 (비관적 락)
 │     ├─ post/                  # 게시판
-│     ├─ studylog/              # 학습 기록·통계·랭킹
+│     ├─ studylog/              # 학습 기록·통계·랭킹·목표/연속일
+│     ├─ coach/                 # AI 학습 코치 (Gemini + 규칙 기반)
+│     ├─ auth/oauth/            # Google·Kakao 소셜 로그인
 │     └─ video/                 # LiveKit 입장 토큰
 │  └─ src/main/resources/db/migration/   # Flyway
 ├─ frontend/                    # React + TypeScript
 │  └─ src/
 │     ├─ api/                   # axios 클라이언트, TanStack Query 쿼리/뮤테이션
-│     ├─ features/posture/      # MediaPipe 자세 인식 (+ 단위 테스트)
-│     ├─ features/focus/        # 집중 타이머, 기록 저장
+│     ├─ features/posture/      # MediaPipe 자세 인식, 관절 오버레이, 자세 리포트 (+ 단위 테스트)
+│     ├─ features/focus/        # 집중 타이머, 휴식 알림, 기록 저장
+│     ├─ features/goal/ coach/ room/  # 목표·잔디, AI 코치 카드, 화상방 채팅·상태 공유
 │     ├─ pages/  components/  stores/
+│  └─ e2e/                      # Playwright E2E
+├─ deploy/                     # 운영 compose, Caddy, LiveKit 설정, 백업 스크립트
+├─ docs/                       # AWS 배포, 소셜 로그인 설정 가이드
 ├─ docker-compose.yml
 └─ .github/workflows/ci.yml
 ```
