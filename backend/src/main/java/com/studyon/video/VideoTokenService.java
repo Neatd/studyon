@@ -74,7 +74,8 @@ public class VideoTokenService {
                         "roomJoin", true,
                         "canPublish", true,
                         "canSubscribe", true,
-                        "canPublishData", true))
+                        "canPublishData", true,          // 채팅
+                        "canUpdateOwnMetadata", true))   // 내 집중/자세 상태를 attributes 로 공유
                 .build();
 
         String token = liveKitEncoder.encode(
