@@ -13,6 +13,7 @@ import com.studyon.global.security.AccessTokenProvider;
 import com.studyon.member.domain.Member;
 import com.studyon.member.domain.MemberRepository;
 import com.studyon.member.dto.MemberDtos.MemberResponse;
+import io.micrometer.core.instrument.MeterRegistry;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -40,6 +41,7 @@ public class AuthService {
     private final AccessTokenProvider accessTokenProvider;
     private final AppProperties properties;
     private final Clock clock;
+    private final MeterRegistry meterRegistry;
 
     public MemberResponse signup(SignupRequest request) {
         String email = request.email().trim().toLowerCase();
@@ -54,7 +56,11 @@ public class AuthService {
         Member member = memberRepository.findByEmail(request.email().trim().toLowerCase())
                 .filter(m -> passwordEncoder.matches(request.password(), m.getPassword()))
                 // 이메일이 없는지 비밀번호가 틀렸는지 구분하지 않는다 (계정 존재 여부 노출 방지)
-                .orElseThrow(() -> new BusinessException(ErrorCode.INVALID_CREDENTIALS));
+                .orElseThrow(() -> {
+                    meterRegistry.counter("studyon.auth.login", "result", "failure").increment();
+                    return new BusinessException(ErrorCode.INVALID_CREDENTIALS);
+                });
+        meterRegistry.counter("studyon.auth.login", "result", "success").increment();
         return issueTokens(member);
     }
 

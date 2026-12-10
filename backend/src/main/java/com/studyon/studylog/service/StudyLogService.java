@@ -21,6 +21,7 @@ import com.studyon.studylog.dto.StudyLogDtos.RankingPeriod;
 import com.studyon.studylog.dto.StudyLogDtos.RankingResponse;
 import com.studyon.studylog.dto.StudyLogDtos.StudyLogResponse;
 import com.studyon.studylog.dto.StudyLogDtos.StudyLogSummary;
+import io.micrometer.core.instrument.MeterRegistry;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -55,6 +56,7 @@ public class StudyLogService {
     private final MemberRepository memberRepository;
     private final StudyAccess studyAccess;
     private final Clock clock;
+    private final MeterRegistry meterRegistry;
 
     /**
      * 집중 세션 종료 시 프론트가 기록을 보낸다.
@@ -84,6 +86,11 @@ public class StudyLogService {
                 request.postureWarnings(),
                 request.postureScore(),
                 request.postureIssues()));
+        meterRegistry.counter("studyon.study_logs.recorded", "type", study == null ? "personal" : "study").increment();
+        meterRegistry.summary("studyon.study_logs.focus_minutes").record(request.focusSeconds() / 60.0);
+        if (request.postureScore() != null) {
+            meterRegistry.summary("studyon.study_logs.posture_score").record(request.postureScore());
+        }
         return StudyLogResponse.from(log);
     }
 

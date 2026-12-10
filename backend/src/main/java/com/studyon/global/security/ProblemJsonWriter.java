@@ -7,15 +7,15 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 
 /**
- * Security 필터 단계(컨트롤러 이전)에서 발생한 401/403 을
+ * 필터 단계(컨트롤러 이전)에서 발생한 401/403/429 를
  * GlobalExceptionHandler 와 같은 ProblemDetail 형식으로 써준다.
  */
-final class ProblemJsonWriter {
+public final class ProblemJsonWriter {
 
     private ProblemJsonWriter() {
     }
 
-    static void write(HttpServletResponse response, ErrorCode code) throws IOException {
+    public static void write(HttpServletResponse response, ErrorCode code) throws IOException {
         response.setStatus(code.status().value());
         response.setContentType("application/problem+json");
         response.setCharacterEncoding(StandardCharsets.UTF_8.name());

@@ -129,6 +129,17 @@ free -h && docker stats --no-stream                          # 메모리
 docker compose -f docker-compose.prod.yml exec backend wget -qO- localhost:8080/actuator/health
 ```
 
+### 모니터링 (서버 안에서만 접근)
+```sh
+cd /opt/studyon
+# 비즈니스 지표: 로그인 성공/실패, 학습 기록 수, AI 코치 응답 시간(AI/RULE 별), 요청 제한 거절 수
+docker compose -f docker-compose.prod.yml exec backend wget -qO- localhost:8080/actuator/prometheus | grep '^studyon_'
+# JSON 로그에서 특정 요청 찾기 (브라우저 응답 헤더 X-Request-Id 값)
+docker compose -f docker-compose.prod.yml logs backend | grep '<requestId>'
+```
+- `/actuator/**` 는 Caddy 가 외부에서 막습니다. Prometheus/Grafana 를 붙이려면 같은 Docker 네트워크에서 `backend:8080/actuator/prometheus` 를 수집하면 됩니다 (2GB 서버에서는 메모리 여유가 적어 기본 구성에서는 띄우지 않음).
+- 요청 수 제한: 로그인·회원가입은 IP 당 1분에 10번, 나머지 API 는 300번. `.env` 의 `RATE_LIMIT_AUTH`, `RATE_LIMIT_API` 로 조정할 수 있습니다.
+
 ## 7. 문제가 생기면
 
 | 증상 | 확인할 것 |
@@ -139,6 +150,7 @@ docker compose -f docker-compose.prod.yml exec backend wget -qO- localhost:8080/
 | 화상방에서 서로 영상이 안 보임 | 방화벽 **7882/UDP**, 7881/TCP, `logs livekit` |
 | 화상방 입장 시 오류 | `livekit.<DOMAIN>` 인증서 발급 여부 (`logs caddy`) |
 | 배포가 429로 실패 | GitHub의 Maven/Docker 일시 제한. Actions에서 **Re-run failed jobs** |
+| 429 "요청이 너무 많아요" | 요청 수 제한. 1분 뒤 다시 시도하거나 `RATE_LIMIT_*` 조정 |
 | 메모리 부족으로 재시작 | `docker stats`, `free -h`로 확인. 스왑이 켜져 있는지 |
 
 ## 8. 종료 일정

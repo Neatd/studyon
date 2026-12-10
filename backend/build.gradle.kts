@@ -28,6 +28,7 @@ dependencies {
     implementation("org.springframework.boot:spring-boot-starter-webmvc")
     implementation("org.springframework.boot:spring-boot-starter-validation")
     implementation("org.springframework.boot:spring-boot-starter-actuator")
+    implementation("io.micrometer:micrometer-registry-prometheus") // /actuator/prometheus (서버 내부에서만 접근)
 
     // Security: Spring Security 의 Resource Server(JWT) 지원을 사용 (별도 JWT 라이브러리 없이 Nimbus 로 발급/검증)
     implementation("org.springframework.boot:spring-boot-starter-security")

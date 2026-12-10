@@ -16,8 +16,14 @@ public record AppProperties(
         Cors cors,
         LiveKit livekit,
         Coach coach,
-        OAuth oauth
+        OAuth oauth,
+        RateLimit rateLimit
 ) {
+
+    /** IP 별 요청 수 제한 (무차별 로그인 시도, 과도한 호출 방지) */
+    public record RateLimit(boolean enabled, int authPerMinute, int apiPerMinute) {
+    }
+
 
     public record Jwt(
             String issuer,

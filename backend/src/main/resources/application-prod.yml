@@ -8,3 +8,6 @@ spring:
 logging:
   level:
     root: INFO
+  structured:
+    format:
+      console: ecs # JSON 한 줄 로그 (requestId 포함) → 로그 수집 도구에서 검색하기 쉬움

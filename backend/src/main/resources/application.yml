@@ -28,7 +28,10 @@ management:
   endpoints:
     web:
       exposure:
-        include: health
+        include: health,prometheus # 외부에서는 Caddy 가 /actuator 를 막는다
+  metrics:
+    tags:
+      application: studyon
 
 springdoc:
   swagger-ui:
@@ -36,6 +39,10 @@ springdoc:
 
 app:
   zone: Asia/Seoul
+  rate-limit:
+    enabled: true
+    auth-per-minute: ${RATE_LIMIT_AUTH:10}     # 로그인/회원가입/토큰 갱신: IP 당 1분에 10번
+    api-per-minute: ${RATE_LIMIT_API:300}      # 그 밖의 API: IP 당 1분에 300번
   demo:
     enabled: ${DEMO_DATA:false} # 데모 계정/스터디 자동 생성
   jwt:
