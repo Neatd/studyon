@@ -313,3 +313,15 @@ export function useDeleteExam() {
     onSuccess: () => queryClient.invalidateQueries({ queryKey: keys.exams }),
   })
 }
+
+// ── 알림 ───────────────────────────────────────────────
+
+export function useReadNotification() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async (id: number | 'all') => {
+      await api.post(id === 'all' ? '/notifications/read-all' : `/notifications/${id}/read`)
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: keys.notifications }),
+  })
+}

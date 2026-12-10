@@ -55,7 +55,7 @@ public class SecurityConfig {
                         // 로그인한 사람 기준으로 보여주는 목록은 인증 필요 (아래 GET 공개 규칙보다 먼저 선언)
                         .requestMatchers("/api/studies/me", "/api/studies/recruiting", "/api/studies/recommended").authenticated()
                         // 스터디 둘러보기, 카테고리, 랭킹은 비로그인도 조회 가능
-                        .requestMatchers(HttpMethod.GET, "/api/categories", "/api/rankings/**", "/api/invites/*").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/categories", "/api/rankings/**", "/api/invites/*", "/api/presence").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/studies", "/api/studies/{id}", "/api/studies/{id}/members").permitAll()
                         .anyRequest().authenticated())
                 .oauth2ResourceServer(o -> o

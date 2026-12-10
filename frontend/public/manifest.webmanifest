@@ -1,0 +1,21 @@
+{
+  "name": "StudyOn — 자세까지 챙겨주는 캠스터디",
+  "short_name": "StudyOn",
+  "description": "스터디원과 화상으로 함께 공부하고, 브라우저 안에서 자세를 실시간으로 확인해요.",
+  "lang": "ko",
+  "start_url": "/?source=pwa",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#f8fafc",
+  "theme_color": "#4f46e5",
+  "categories": ["education", "productivity"],
+  "icons": [
+    { "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "/icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "집중 모드", "url": "/focus", "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }] },
+    { "name": "내 스터디", "url": "/my/studies", "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }] }
+  ]
+}

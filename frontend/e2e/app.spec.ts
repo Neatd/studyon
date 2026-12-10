@@ -145,3 +145,28 @@ test('잘못된 초대 링크는 안내를 보여준다', async ({ page }) => {
   await page.goto('/invite/WRONG123')
   await expect(page.getByText('초대 링크가 올바르지 않거나 만료되었어요')).toBeVisible()
 })
+
+test('랜딩에 지금 공부 중인 사람 수를 보여준다', async ({ page }) => {
+  await mockApi(page)
+  await page.goto('/')
+  await expect(page.getByText('지금 3명 공부 중')).toBeVisible()
+})
+
+test('알림 종에 안 읽은 개수가 보이고, 알림을 누르면 그 화면으로 이동하며 읽음 처리된다', async ({ page }) => {
+  await mockApi(page)
+  await page.goto('/login')
+  await page.getByLabel('이메일').fill('tester@studyon.dev')
+  await page.getByLabel('비밀번호').fill('password1234')
+  await page.getByRole('button', { name: '로그인' }).last().click()
+
+  const bell = page.getByRole('button', { name: '알림 2개 안 읽음' })
+  await expect(bell).toBeVisible()
+  await bell.click()
+  await page.getByRole('button', { name: /새 글: 오늘 범위/ }).click()
+  await expect(page).toHaveURL(/\/studies\/7$/)
+  await expect(page.getByRole('button', { name: '알림 1개 안 읽음' })).toBeVisible()
+
+  await page.getByRole('button', { name: '알림 1개 안 읽음' }).click()
+  await page.getByRole('button', { name: '모두 읽음' }).click()
+  await expect(page.getByRole('button', { name: '알림', exact: true })).toBeVisible()
+})

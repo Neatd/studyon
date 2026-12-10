@@ -4,6 +4,10 @@ import type { Page, Route } from '@playwright/test'
 export async function mockApi(page: Page, options: { termsAgreed?: boolean } = {}) {
   let loggedIn = false
   let joined = false
+  const notifications = [
+    { id: 2, type: 'NEW_POST', title: '[매일 알고리즘] 새 글: 오늘 범위', body: '김코딩님이 글을 올렸어요.', link: '/studies/7', read: false, createdAt: '2026-12-10T21:00:00' },
+    { id: 1, type: 'GOAL_ACHIEVED', title: '오늘 목표 60분 달성! 🎉', body: null, link: '/', read: false, createdAt: '2026-12-10T20:00:00' },
+  ]
   const exams: { id: number; title: string; examDate: string; subjectId: null; dDay: number }[] = []
   const member = {
     id: 1,
@@ -142,6 +146,9 @@ export async function mockApi(page: Page, options: { termsAgreed?: boolean } = {
       joined = true
       return json(route, 201, studyOf('MEMBER'))
     }
+    if (path === '/studies/7/members') {
+      return json(route, 200, [{ memberId: 2, nickname: '김코딩', role: 'LEADER', joinedAt: '2026-12-01T09:00:00' }])
+    }
     if (path === '/studies/7') return json(route, 200, studyOf(joined ? 'MEMBER' : null))
     if (path === '/invites/abcd2345' || path === '/invites/ABCD2345') return json(route, 200, studyOf(null))
     if (path.startsWith('/invites/') && path.endsWith('/join') && method === 'POST') {
@@ -149,6 +156,19 @@ export async function mockApi(page: Page, options: { termsAgreed?: boolean } = {
       return json(route, 201, studyOf('MEMBER'))
     }
     if (path.startsWith('/invites/')) return json(route, 404, { status: 404, code: 'INVALID_INVITE', detail: '초대 링크가 올바르지 않아요.' })
+    if (path === '/presence') return json(route, 200, { studyingNow: 3 })
+    if (path === '/presence/heartbeat') return route.fulfill({ status: 204 })
+    if (path === '/notifications/unread-count') return json(route, 200, { count: notifications.filter((n) => !n.read).length })
+    if (path === '/notifications') return json(route, 200, { ...emptyPage, content: notifications, totalElements: notifications.length })
+    if (path === '/notifications/read-all' && method === 'POST') {
+      notifications.forEach((n) => (n.read = true))
+      return route.fulfill({ status: 204 })
+    }
+    const readMatch = path.match(/^\/notifications\/(\d+)\/read$/)
+    if (readMatch && method === 'POST') {
+      notifications.filter((n) => n.id === Number(readMatch[1])).forEach((n) => (n.read = true))
+      return route.fulfill({ status: 204 })
+    }
     if (path === '/coach/reports/latest') return route.fulfill({ status: 204, body: '' })
     if (path.startsWith('/studies/') || path.startsWith('/posts/')) return json(route, 200, emptyPage)
     return json(route, 404, { status: 404 })

@@ -6,6 +6,7 @@ import com.studyon.global.error.ErrorCode;
 import com.studyon.member.domain.Category;
 import com.studyon.member.domain.Member;
 import com.studyon.member.domain.MemberRepository;
+import com.studyon.notification.service.NotificationEvents.StudyJoined;
 import com.studyon.post.domain.PostRepository;
 import com.studyon.study.domain.Study;
 import com.studyon.study.domain.StudyMember;
@@ -21,6 +22,7 @@ import com.studyon.study.dto.StudyDtos.StudySummary;
 import com.studyon.studylog.domain.StudyActivityRow;
 import com.studyon.studylog.domain.StudyLogRepository;
 import lombok.RequiredArgsConstructor;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
@@ -48,6 +50,7 @@ public class StudyService {
     private static final int CANDIDATE_LIMIT = 200;
 
     private final Clock clock;
+    private final ApplicationEventPublisher events;
 
     @Transactional
     public StudyDetail create(Long memberId, StudyRequest request) {
@@ -129,6 +132,7 @@ public class StudyService {
 
         study.increaseMemberCount();
         studyMemberRepository.save(new StudyMember(study, member, StudyRole.MEMBER, LocalDateTime.now(clock)));
+        events.publishEvent(new StudyJoined(study.getId(), study.getName(), study.getLeader().getId(), member.getNickname()));
         return getDetail(studyId, memberId);
     }
 

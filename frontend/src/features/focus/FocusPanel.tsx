@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { getErrorMessage } from '@/api/client'
 import { useRecordStudyLog } from '@/api/mutations'
+import { usePresenceHeartbeat } from '@/features/presence/usePresenceHeartbeat'
 import { SubjectPicker } from '@/features/subject/SubjectPicker'
 import { Button, Card, Select } from '@/components/ui'
 import { formatClock, formatDuration } from '@/lib/format'
@@ -82,6 +83,7 @@ export function FocusPanel({
     onWarning,
   })
   const record = useRecordStudyLog()
+  usePresenceHeartbeat(timer.state === 'running')
   const [subjectId, setSubjectId] = useState<number | undefined>(undefined)
 
   // 50분마다 스트레칭 알림

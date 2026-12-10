@@ -4,6 +4,7 @@ import com.studyon.global.common.PageResponse;
 import com.studyon.global.error.BusinessException;
 import com.studyon.global.error.ErrorCode;
 import com.studyon.member.domain.MemberRepository;
+import com.studyon.notification.service.NotificationEvents.PostCreated;
 import com.studyon.post.domain.Post;
 import com.studyon.post.domain.PostRepository;
 import com.studyon.post.dto.PostDtos.FeedItem;
@@ -13,6 +14,7 @@ import com.studyon.post.dto.PostDtos.PostSummary;
 import com.studyon.study.domain.StudyMember;
 import com.studyon.study.service.StudyAccess;
 import lombok.RequiredArgsConstructor;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -30,6 +32,7 @@ public class PostService {
     private final PostRepository postRepository;
     private final MemberRepository memberRepository;
     private final StudyAccess studyAccess;
+    private final ApplicationEventPublisher events;
 
     public PageResponse<PostSummary> list(Long studyId, Long memberId, Pageable pageable) {
         studyAccess.requireMember(studyId, memberId);
@@ -48,6 +51,8 @@ public class PostService {
                 memberRepository.getReferenceById(memberId),
                 request.title().trim(),
                 request.content()));
+        events.publishEvent(new PostCreated(membership.getStudy().getId(), membership.getStudy().getName(), post.getId(),
+                memberId, membership.getMember().getNickname(), post.getTitle()));
         return get(post.getId(), memberId);
     }
 

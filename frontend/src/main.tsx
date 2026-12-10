@@ -28,6 +28,13 @@ const queryClient = new QueryClient({
 // 새로고침 시 Access Token(메모리)은 사라지므로, HttpOnly 쿠키의 Refresh Token 으로 로그인 상태를 복구한다
 refreshAccessToken().catch(() => useAuthStore.getState().clear())
 
+// PWA: 운영 빌드에서만 서비스 워커 등록 (개발 중에는 캐시가 HMR 을 방해하므로 끔)
+if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('/sw.js').catch(() => undefined)
+  })
+}
+
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <QueryClientProvider client={queryClient}>

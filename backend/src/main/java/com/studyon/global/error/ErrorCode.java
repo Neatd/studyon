@@ -51,6 +51,9 @@ public enum ErrorCode {
     EXAM_LIMIT(HttpStatus.BAD_REQUEST, "다가오는 시험은 10개까지 등록할 수 있어요."),
     EXAM_IN_PAST(HttpStatus.BAD_REQUEST, "지난 날짜로는 시험을 등록할 수 없어요."),
 
+    // 알림
+    NOTIFICATION_NOT_FOUND(HttpStatus.NOT_FOUND, "알림을 찾을 수 없습니다."),
+
     // AI 코치
     COACH_DAILY_LIMIT(HttpStatus.TOO_MANY_REQUESTS, "오늘은 리포트를 더 만들 수 없어요. 내일 다시 시도해주세요."),
     COACH_NOT_ENOUGH_DATA(HttpStatus.BAD_REQUEST, "최근 7일 학습 기록이 있어야 리포트를 만들 수 있어요.");

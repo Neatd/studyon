@@ -2,8 +2,6 @@ package com.studyon.member.service;
 
 import com.studyon.auth.domain.RefreshTokenRepository;
 import com.studyon.auth.password.PasswordResetTokenRepository;
-import com.studyon.subject.domain.ExamRepository;
-import com.studyon.subject.domain.SubjectRepository;
 import com.studyon.coach.domain.CoachReportRepository;
 import com.studyon.global.error.BusinessException;
 import com.studyon.global.error.ErrorCode;
@@ -15,11 +13,14 @@ import com.studyon.member.dto.MemberDtos.ConsentRequest;
 import com.studyon.member.dto.MemberDtos.MemberResponse;
 import com.studyon.member.dto.MemberDtos.UpdateGoalRequest;
 import com.studyon.member.dto.MemberDtos.UpdateProfileRequest;
+import com.studyon.notification.domain.NotificationRepository;
 import com.studyon.post.domain.PostRepository;
 import com.studyon.study.domain.Study;
 import com.studyon.study.domain.StudyMemberRepository;
 import com.studyon.study.domain.StudyRepository;
 import com.studyon.studylog.domain.StudyLogRepository;
+import com.studyon.subject.domain.ExamRepository;
+import com.studyon.subject.domain.SubjectRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -46,6 +47,7 @@ public class MemberService {
     private final PasswordResetTokenRepository passwordResetTokenRepository;
     private final SubjectRepository subjectRepository;
     private final ExamRepository examRepository;
+    private final NotificationRepository notificationRepository;
 
     public MemberResponse me(Long memberId) {
         return MemberResponse.from(getMember(memberId));
@@ -100,6 +102,7 @@ public class MemberService {
 
         refreshTokenRepository.deleteAllByMemberId(memberId);
         passwordResetTokenRepository.deleteAllByMemberId(memberId);
+        notificationRepository.deleteAllByMemberId(memberId);
         coachReportRepository.deleteAllByMemberId(memberId);
         studyLogRepository.deletePostureIssuesByMemberId(memberId);
         studyLogRepository.deleteAllByMemberId(memberId);

@@ -218,3 +218,17 @@ export interface RecommendedStudy {
   /** 예: "관심 분야 · 개발/프로그래밍", "이번 주 12시간 함께 공부" */
   reasons: string[]
 }
+
+// ── 알림 / 접속 ───────────────────────────────────────
+
+export type NotificationType = 'STUDY_JOINED' | 'NEW_POST' | 'GOAL_ACHIEVED' | 'STREAK'
+
+export interface AppNotification {
+  id: number
+  type: NotificationType
+  title: string
+  body: string | null
+  link: string | null
+  read: boolean
+  createdAt: string
+}

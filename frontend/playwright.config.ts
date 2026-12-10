@@ -16,6 +16,8 @@ export default defineConfig({
     trace: 'retain-on-failure',
     locale: 'ko-KR',
     timezoneId: 'Asia/Seoul',
+    // 서비스 워커가 요청을 가로채면 page.route 가짜 응답이 적용되지 않으므로 테스트에서는 끈다
+    serviceWorkers: 'block',
   },
   projects: [
     {

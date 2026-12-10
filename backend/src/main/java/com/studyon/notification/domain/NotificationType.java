@@ -1,0 +1,8 @@
+package com.studyon.notification.domain;
+
+public enum NotificationType {
+    STUDY_JOINED,   // 내 스터디에 누군가 가입
+    NEW_POST,       // 가입한 스터디에 새 글
+    GOAL_ACHIEVED,  // 오늘 목표 달성
+    STREAK          // 연속 학습일 기록 (3, 7, 14, 30, 50, 100일)
+}

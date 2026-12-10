@@ -17,6 +17,7 @@ import type {
   StudyLogSummary,
   StudyMember,
   StudySummary,
+  AppNotification,
   Exam,
   RecommendedStudy,
   Subject,
@@ -47,6 +48,9 @@ export const keys = {
   myLogs: (page: number) => ['study-logs', 'me', page] as const,
   recommended: ['studies', 'recommended'] as const,
   invite: (code: string) => ['invites', code] as const,
+  notifications: ['notifications'] as const,
+  unreadCount: ['notifications', 'unread-count'] as const,
+  presence: ['presence'] as const,
   subjects: ['subjects'] as const,
   subjectStats: (days: number) => ['subjects', 'stats', days] as const,
   exams: ['exams'] as const,
@@ -179,3 +183,24 @@ export const inviteQuery = (code: string) =>
     queryFn: async () => (await api.get<StudySummary>(`/invites/${code}`)).data,
     retry: false,
   })
+
+/** 헤더 배지: 30초마다 (탭이 백그라운드면 멈춤) */
+export const unreadCountQuery = queryOptions({
+  queryKey: keys.unreadCount,
+  queryFn: async () => (await api.get<{ count: number }>('/notifications/unread-count')).data.count,
+  refetchInterval: 30_000,
+  staleTime: 10_000,
+})
+
+export const notificationsQuery = queryOptions({
+  queryKey: keys.notifications,
+  queryFn: async () => (await api.get<Page<AppNotification>>('/notifications', { params: { size: 20 } })).data,
+})
+
+/** 지금 공부 중인 사람 수 */
+export const presenceQuery = queryOptions({
+  queryKey: keys.presence,
+  queryFn: async () => (await api.get<{ studyingNow: number }>('/presence')).data.studyingNow,
+  refetchInterval: 30_000,
+  staleTime: 10_000,
+})

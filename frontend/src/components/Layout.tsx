@@ -2,6 +2,7 @@ import { clsx } from 'clsx'
 import { Suspense, useState } from 'react'
 import { Link, Navigate, NavLink, Outlet, useLocation, useNavigate } from 'react-router'
 import { useLogout } from '@/api/mutations'
+import { NotificationBell } from '@/features/notification/NotificationBell'
 import { useAuthStore } from '@/stores/auth'
 import { Button, PageLoader } from './ui'
 
@@ -59,6 +60,7 @@ export function Layout() {
           <div className="ml-auto flex items-center gap-2">
             {member ? (
               <>
+                <NotificationBell />
                 <Link to="/my/profile" className="hidden text-sm font-medium text-slate-600 hover:text-slate-900 sm:block">
                   {member.nickname}님
                 </Link>

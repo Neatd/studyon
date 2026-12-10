@@ -5,6 +5,7 @@ import type { StudyLogSummary } from '@/api/types'
 import { StudyCard } from '@/components/StudyCard'
 import { CoachCard } from '@/features/coach/CoachCard'
 import { GoalCard } from '@/features/goal/GoalCard'
+import { StudyingNow } from '@/features/presence/StudyingNow'
 import { RecommendedStudies } from '@/features/recommend/RecommendedStudies'
 import { ExamCard } from '@/features/subject/ExamCard'
 import { SubjectStatsCard } from '@/features/subject/SubjectStatsCard'
@@ -23,6 +24,7 @@ function Landing() {
   return (
     <section className="py-12 text-center sm:py-20">
       <p className="text-sm font-semibold text-brand-600">자세 교정 캠스터디</p>
+      <StudyingNow className="mt-3" />
       <h1 className="mt-3 text-4xl font-extrabold tracking-tight text-slate-900 sm:text-5xl">
         같이 공부하고,
         <br />
@@ -69,7 +71,9 @@ function Dashboard() {
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
             <h1 className="text-2xl font-bold">안녕하세요, {member?.nickname}님 👋</h1>
-            <p className="mt-1 text-sm text-slate-500">오늘의 집중 기록이에요.</p>
+            <p className="mt-1 flex flex-wrap items-center gap-2 text-sm text-slate-500">
+              오늘의 집중 기록이에요. <StudyingNow />
+            </p>
           </div>
           <LinkButton to="/focus">집중 모드 시작</LinkButton>
         </div>

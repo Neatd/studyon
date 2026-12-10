@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { logSummaryQuery } from '@/api/queries'
 import { Card, PageHeader } from '@/components/ui'
+import { StudyingNow } from '@/features/presence/StudyingNow'
 import { FocusPanel } from '@/features/focus/FocusPanel'
 import { formatDuration } from '@/lib/format'
 
@@ -9,7 +10,7 @@ export default function FocusRoomPage() {
 
   return (
     <div>
-      <PageHeader title="집중 모드" description="혼자 공부할 때도 타이머와 자세 알림을 켜두세요." />
+      <PageHeader title="집중 모드" description="혼자 공부할 때도 타이머와 자세 알림을 켜두세요." action={<StudyingNow />} />
       <div className="grid gap-6 lg:grid-cols-[1fr_320px]">
         <FocusPanel />
         <div className="space-y-4">

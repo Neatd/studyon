@@ -5,6 +5,7 @@ import com.studyon.global.error.BusinessException;
 import com.studyon.global.error.ErrorCode;
 import com.studyon.member.domain.Member;
 import com.studyon.member.domain.MemberRepository;
+import com.studyon.notification.service.NotificationEvents.GoalAchieved;
 import com.studyon.study.domain.Study;
 import com.studyon.study.service.StudyAccess;
 import com.studyon.studylog.domain.LogTime;
@@ -13,7 +14,6 @@ import com.studyon.studylog.domain.StudyLog;
 import com.studyon.studylog.domain.StudyLogRepository;
 import com.studyon.studylog.domain.StudyLogTotals;
 import com.studyon.studylog.dto.StudyLogDtos.CreateStudyLogRequest;
-import com.studyon.subject.domain.SubjectRepository;
 import com.studyon.studylog.dto.StudyLogDtos.DailyFocus;
 import com.studyon.studylog.dto.StudyLogDtos.GoalStatus;
 import com.studyon.studylog.dto.StudyLogDtos.HeatmapDay;
@@ -22,8 +22,10 @@ import com.studyon.studylog.dto.StudyLogDtos.RankingPeriod;
 import com.studyon.studylog.dto.StudyLogDtos.RankingResponse;
 import com.studyon.studylog.dto.StudyLogDtos.StudyLogResponse;
 import com.studyon.studylog.dto.StudyLogDtos.StudyLogSummary;
+import com.studyon.subject.domain.SubjectRepository;
 import io.micrometer.core.instrument.MeterRegistry;
 import lombok.RequiredArgsConstructor;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
@@ -59,6 +61,7 @@ public class StudyLogService {
     private final SubjectRepository subjectRepository;
     private final Clock clock;
     private final MeterRegistry meterRegistry;
+    private final ApplicationEventPublisher events;
 
     /**
      * 집중 세션 종료 시 프론트가 기록을 보낸다.
@@ -78,6 +81,12 @@ public class StudyLogService {
 
         Study study = request.studyId() == null ? null
                 : studyAccess.requireMember(request.studyId(), memberId).getStudy();
+        Long subjectId = request.subjectId() == null ? null
+                : subjectRepository.findByIdAndMemberId(request.subjectId(), memberId)
+                .orElseThrow(() -> new BusinessException(ErrorCode.SUBJECT_NOT_FOUND))
+                .getId();
+        LocalDate today = LocalDate.now(clock);
+        long todayBefore = todayFocusSeconds(memberId, today);
 
         StudyLog log = studyLogRepository.save(new StudyLog(
                 memberRepository.getReferenceById(memberId),
@@ -88,11 +97,9 @@ public class StudyLogService {
                 request.postureWarnings(),
                 request.postureScore(),
                 request.postureIssues()));
-        if (request.subjectId() != null) {
-            // 남의 과목 id 로 기록하지 못하게 소유자 확인
-            log.assignSubject(subjectRepository.findByIdAndMemberId(request.subjectId(), memberId)
-                    .orElseThrow(() -> new BusinessException(ErrorCode.SUBJECT_NOT_FOUND))
-                    .getId());
+        log.assignSubject(subjectId); // 위에서 내 과목인지 확인함
+        if (log.getStartedAt().toLocalDate().equals(today)) {
+            publishIfGoalReached(memberId, today, todayBefore, todayBefore + log.getFocusSeconds());
         }
         meterRegistry.counter("studyon.study_logs.recorded", "type", study == null ? "personal" : "study").increment();
         meterRegistry.summary("studyon.study_logs.focus_minutes").record(request.focusSeconds() / 60.0);
@@ -244,5 +251,28 @@ public class StudyLogService {
 
     private static int safeLimit(int limit) {
         return Math.min(Math.max(limit, 1), 100);
+    }
+
+    private long todayFocusSeconds(Long memberId, LocalDate today) {
+        return studyLogRepository.findLogTimes(memberId, today.atStartOfDay()).stream()
+                .filter(row -> row.startedAt().toLocalDate().equals(today))
+                .mapToLong(row -> row.focusSeconds().longValue())
+                .sum();
+    }
+
+    /** 이번 기록으로 오늘 목표를 처음 넘겼을 때만 알림 (같은 날 여러 번 오지 않게) */
+    private void publishIfGoalReached(Long memberId, LocalDate today, long before, long after) {
+        Member member = memberRepository.findById(memberId).orElseThrow();
+        long goalSeconds = member.getDailyGoalMinutes() * 60L;
+        if (before >= goalSeconds || after < goalSeconds) {
+            return;
+        }
+        LocalDate from = today.minusDays(HEATMAP_DAYS - 1L);
+        Map<LocalDate, Long> secondsByDay = new TreeMap<>();
+        for (LogTime row : studyLogRepository.findLogTimes(memberId, from.atStartOfDay())) {
+            secondsByDay.merge(row.startedAt().toLocalDate(), row.focusSeconds().longValue(), Long::sum);
+        }
+        int streak = StreakCalculator.calculate(secondsByDay, from, today, STREAK_MIN_SECONDS).current();
+        events.publishEvent(new GoalAchieved(memberId, member.getDailyGoalMinutes(), streak));
     }
 }
