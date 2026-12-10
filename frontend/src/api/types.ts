@@ -117,6 +117,7 @@ export interface StudyLog {
   id: number
   studyId: number | null
   studyName: string | null
+  subjectId: number | null
   startedAt: string
   endedAt: string
   focusSeconds: number
@@ -176,4 +177,36 @@ export interface CoachReport {
   postureTips: string[]
   nextWeekPlan: string[]
   remainingToday: number
+}
+
+// ── 과목 / 시험 ───────────────────────────────────────
+
+export interface Subject {
+  id: number
+  name: string
+  color: string
+}
+
+export interface SubjectFocus {
+  subjectId: number | null
+  name: string
+  color: string
+  focusSeconds: number
+  sessions: number
+  percent: number
+}
+
+export interface SubjectStats {
+  days: number
+  totalSeconds: number
+  subjects: SubjectFocus[]
+}
+
+export interface Exam {
+  id: number
+  title: string
+  examDate: string
+  subjectId: number | null
+  /** 시험까지 남은 날 (0 = 오늘) */
+  dDay: number
 }

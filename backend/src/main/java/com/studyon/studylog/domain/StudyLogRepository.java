@@ -70,4 +70,16 @@ public interface StudyLogRepository extends JpaRepository<StudyLog, Long> {
     @Modifying(clearAutomatically = true)
     @Query("delete from StudyLog l where l.member.id = :memberId")
     void deleteAllByMemberId(@Param("memberId") Long memberId);
+
+    @Query("""
+            select l.subjectId as subjectId, sum(l.focusSeconds) as focusSeconds, count(l) as sessions
+            from StudyLog l
+            where l.member.id = :memberId and l.startedAt >= :from
+            group by l.subjectId
+            """)
+    List<SubjectFocusRow> sumBySubject(@Param("memberId") Long memberId, @Param("from") LocalDateTime from);
+
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query("update StudyLog l set l.subjectId = null where l.subjectId = :subjectId")
+    void detachSubject(@Param("subjectId") Long subjectId);
 }

@@ -3,6 +3,7 @@ import type { Page, Route } from '@playwright/test'
 /** 테스트용 가짜 백엔드. 로그인 전에는 refresh 가 401 이고, 로그인하면 토큰을 준다. */
 export async function mockApi(page: Page, options: { termsAgreed?: boolean } = {}) {
   let loggedIn = false
+  const exams: { id: number; title: string; examDate: string; subjectId: null; dDay: number }[] = []
   const member = {
     id: 1,
     email: 'tester@studyon.dev',
@@ -93,6 +94,24 @@ export async function mockApi(page: Page, options: { termsAgreed?: boolean } = {
         goalAchievedDaysThisWeek: 2,
         heatmap: days(84).map((date, i) => ({ date, focusSeconds: i % 3 ? 1800 : 0, level: i % 3 ? 3 : 0 })),
       })
+    }
+    if (path === '/subjects' && method === 'GET') return json(route, 200, [{ id: 1, name: '알고리즘', color: '#6366f1' }])
+    if (path === '/subjects/stats') {
+      return json(route, 200, {
+        days: Number(url.searchParams.get('days') ?? 7),
+        totalSeconds: 7200,
+        subjects: [
+          { subjectId: 1, name: '알고리즘', color: '#6366f1', focusSeconds: 5400, sessions: 3, percent: 75 },
+          { subjectId: null, name: '과목 없음', color: '#94a3b8', focusSeconds: 1800, sessions: 1, percent: 25 },
+        ],
+      })
+    }
+    if (path === '/exams' && method === 'GET') return json(route, 200, exams)
+    if (path === '/exams' && method === 'POST') {
+      const body = route.request().postDataJSON() as { title: string; examDate: string }
+      const exam = { id: exams.length + 1, title: body.title, examDate: body.examDate, subjectId: null, dDay: 10 }
+      exams.push(exam)
+      return json(route, 201, exam)
     }
     if (path === '/coach/reports/latest') return route.fulfill({ status: 204, body: '' })
     if (path.startsWith('/studies/') || path.startsWith('/posts/')) return json(route, 200, emptyPage)

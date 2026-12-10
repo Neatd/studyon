@@ -17,6 +17,9 @@ import type {
   StudyLogSummary,
   StudyMember,
   StudySummary,
+  Exam,
+  Subject,
+  SubjectStats,
 } from './types'
 
 /**
@@ -41,6 +44,9 @@ export const keys = {
   goalStatus: ['study-logs', 'goal-status'] as const,
   coachLatest: ['coach', 'latest'] as const,
   myLogs: (page: number) => ['study-logs', 'me', page] as const,
+  subjects: ['subjects'] as const,
+  subjectStats: (days: number) => ['subjects', 'stats', days] as const,
+  exams: ['exams'] as const,
   ranking: (type: 'members' | 'studies', period: RankingPeriod) => ['rankings', type, period] as const,
 }
 
@@ -141,3 +147,20 @@ export const rankingQuery = (type: 'members' | 'studies', period: RankingPeriod)
     queryKey: keys.ranking(type, period),
     queryFn: async () => (await api.get<RankingItem[]>(`/rankings/${type}`, { params: { period, limit: 20 } })).data,
   })
+
+export const subjectsQuery = queryOptions({
+  queryKey: keys.subjects,
+  queryFn: async () => (await api.get<Subject[]>('/subjects')).data,
+})
+
+export const subjectStatsQuery = (days: number) =>
+  queryOptions({
+    queryKey: keys.subjectStats(days),
+    queryFn: async () => (await api.get<SubjectStats>('/subjects/stats', { params: { days } })).data,
+    placeholderData: keepPreviousData,
+  })
+
+export const examsQuery = queryOptions({
+  queryKey: keys.exams,
+  queryFn: async () => (await api.get<Exam[]>('/exams')).data,
+})

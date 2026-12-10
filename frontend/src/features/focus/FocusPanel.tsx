@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { getErrorMessage } from '@/api/client'
 import { useRecordStudyLog } from '@/api/mutations'
+import { SubjectPicker } from '@/features/subject/SubjectPicker'
 import { Button, Card, Select } from '@/components/ui'
 import { formatClock, formatDuration } from '@/lib/format'
 import { PoseOverlay } from '../posture/PoseOverlay'
@@ -81,6 +82,7 @@ export function FocusPanel({
     onWarning,
   })
   const record = useRecordStudyLog()
+  const [subjectId, setSubjectId] = useState<number | undefined>(undefined)
 
   // 50분마다 스트레칭 알림
   useEffect(() => {
@@ -127,6 +129,7 @@ export function FocusPanel({
         postureWarnings: stats.warnings,
         postureScore: stats.score ?? undefined,
         postureIssues: stats.issueCounts,
+        subjectId,
       },
       {
         onSuccess: () =>
@@ -206,6 +209,8 @@ export function FocusPanel({
       {(camera.error || posture.error) && (
         <p className="rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-800">{camera.error ?? posture.error}</p>
       )}
+
+      <SubjectPicker value={subjectId} onChange={setSubjectId} disabled={record.isPending} />
 
       <div className="flex flex-wrap justify-center gap-2">
         {timer.state === 'idle' && (

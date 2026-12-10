@@ -51,6 +51,10 @@ public class StudyLog {
     @JoinColumn(name = "study_id")
     private Study study;
 
+    /** 과목 (선택). 과목을 지우면 null 로 바뀐다 */
+    @Column(name = "subject_id")
+    private Long subjectId;
+
     @Column(name = "started_at", nullable = false)
     private LocalDateTime startedAt;
 
@@ -97,5 +101,9 @@ public class StudyLog {
                 }
             });
         }
+    }
+
+    public void assignSubject(Long subjectId) {
+        this.subjectId = subjectId;
     }
 }

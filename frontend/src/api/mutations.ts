@@ -5,12 +5,14 @@ import { keys } from './queries'
 import type {
   CategoryCode,
   CoachReport,
+  Exam,
   Member,
   PostDetail,
   PostureIssueCode,
   StudyDetail,
   StudyLog,
   StudyRequest,
+  Subject,
   TokenResponse,
   VideoToken,
 } from './types'
@@ -226,10 +228,12 @@ export function useRecordStudyLog() {
       postureWarnings: number
       postureScore?: number
       postureIssues?: Partial<Record<PostureIssueCode, number>>
+      subjectId?: number
     }) => (await api.post<StudyLog>('/study-logs', body)).data,
     onSuccess: () =>
       Promise.all([
         queryClient.invalidateQueries({ queryKey: ['study-logs'] }),
+        queryClient.invalidateQueries({ queryKey: ['subjects', 'stats'] }),
         queryClient.invalidateQueries({ queryKey: ['rankings'] }),
       ]),
   })
@@ -246,5 +250,48 @@ export function useGenerateCoachReport() {
 export function useVideoToken() {
   return useMutation({
     mutationFn: async (studyId: number) => (await api.post<VideoToken>(`/studies/${studyId}/video-token`)).data,
+  })
+}
+
+// ── 과목 / 시험 ───────────────────────────────────────
+
+export function useCreateSubject() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async (body: { name: string; color: string }) => (await api.post<Subject>('/subjects', body)).data,
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: keys.subjects }),
+  })
+}
+
+export function useDeleteSubject() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async (id: number) => {
+      await api.delete(`/subjects/${id}`)
+    },
+    onSuccess: () =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: keys.subjects }),
+        queryClient.invalidateQueries({ queryKey: keys.exams }),
+      ]),
+  })
+}
+
+export function useCreateExam() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async (body: { title: string; examDate: string; subjectId?: number }) =>
+      (await api.post<Exam>('/exams', body)).data,
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: keys.exams }),
+  })
+}
+
+export function useDeleteExam() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async (id: number) => {
+      await api.delete(`/exams/${id}`)
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: keys.exams }),
   })
 }

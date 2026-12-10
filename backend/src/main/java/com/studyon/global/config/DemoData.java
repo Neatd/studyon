@@ -11,6 +11,10 @@ import com.studyon.study.service.StudyService;
 import com.studyon.studylog.domain.PostureIssue;
 import com.studyon.studylog.domain.StudyLog;
 import com.studyon.studylog.domain.StudyLogRepository;
+import com.studyon.subject.domain.Exam;
+import com.studyon.subject.domain.ExamRepository;
+import com.studyon.subject.domain.Subject;
+import com.studyon.subject.domain.SubjectRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.ApplicationArguments;
@@ -20,6 +24,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Clock;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
@@ -46,12 +51,17 @@ public class DemoData implements ApplicationRunner {
     private final MemberRepository memberRepository;
     private final StudyRepository studyRepository;
     private final StudyLogRepository studyLogRepository;
+    private final SubjectRepository subjectRepository;
+    private final ExamRepository examRepository;
     private final Clock clock;
 
     @Override
     @Transactional
     public void run(ApplicationArguments args) {
-        if (memberRepository.existsByEmail("demo@studyon.dev")) {
+        var existing = memberRepository.findByEmail("demo@studyon.dev");
+        if (existing.isPresent()) {
+            // 이미 만들어진 데모 계정에도 나중에 추가된 기능의 데모 데이터를 채운다
+            ensureSubjects(existing.get().getId());
             return;
         }
         Long demo = authService.signup(SignupRequest.agreed("demo@studyon.dev", PASSWORD, "데모유저", Set.of(Category.IT_PROGRAMMING))).id();
@@ -86,6 +96,26 @@ public class DemoData implements ApplicationRunner {
                     start, start.plusSeconds(seconds), seconds, warnings, (Integer) l[5],
                     warnings == 0 ? Map.of() : Map.of((PostureIssue) l[6], warnings)));
         }
+        ensureSubjects(demo);
         log.info("데모 데이터 생성 완료 — 로그인: demo@studyon.dev / {}", PASSWORD);
+    }
+
+    /** 데모 계정의 과목 / 시험 D-day (과목이 하나도 없을 때만) */
+    private void ensureSubjects(Long demo) {
+        if (subjectRepository.countByMemberId(demo) > 0) {
+            return;
+        }
+        Subject algorithm = subjectRepository.save(new Subject(demo, "알고리즘", "#6366f1"));
+        Subject engineer = subjectRepository.save(new Subject(demo, "정보처리기사", "#10b981"));
+        subjectRepository.save(new Subject(demo, "토익 RC", "#f59e0b"));
+        LocalDate today = LocalDate.now(clock);
+        examRepository.save(new Exam(demo, "정보처리기사 필기", today.plusDays(40), engineer.getId()));
+        examRepository.save(new Exam(demo, "토익 정기시험", today.plusDays(12), null));
+
+        for (StudyLog entry : studyLogRepository.findByMemberIdAndStartedAtGreaterThanEqual(demo, today.minusYears(1).atStartOfDay())) {
+            if (entry.getSubjectId() == null) {
+                entry.assignSubject(entry.getStudy() != null ? algorithm.getId() : engineer.getId());
+            }
+        }
     }
 }

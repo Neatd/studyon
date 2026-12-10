@@ -13,6 +13,7 @@ import com.studyon.studylog.domain.StudyLog;
 import com.studyon.studylog.domain.StudyLogRepository;
 import com.studyon.studylog.domain.StudyLogTotals;
 import com.studyon.studylog.dto.StudyLogDtos.CreateStudyLogRequest;
+import com.studyon.subject.domain.SubjectRepository;
 import com.studyon.studylog.dto.StudyLogDtos.DailyFocus;
 import com.studyon.studylog.dto.StudyLogDtos.GoalStatus;
 import com.studyon.studylog.dto.StudyLogDtos.HeatmapDay;
@@ -55,6 +56,7 @@ public class StudyLogService {
     private final StudyLogRepository studyLogRepository;
     private final MemberRepository memberRepository;
     private final StudyAccess studyAccess;
+    private final SubjectRepository subjectRepository;
     private final Clock clock;
     private final MeterRegistry meterRegistry;
 
@@ -86,6 +88,12 @@ public class StudyLogService {
                 request.postureWarnings(),
                 request.postureScore(),
                 request.postureIssues()));
+        if (request.subjectId() != null) {
+            // 남의 과목 id 로 기록하지 못하게 소유자 확인
+            log.assignSubject(subjectRepository.findByIdAndMemberId(request.subjectId(), memberId)
+                    .orElseThrow(() -> new BusinessException(ErrorCode.SUBJECT_NOT_FOUND))
+                    .getId());
+        }
         meterRegistry.counter("studyon.study_logs.recorded", "type", study == null ? "personal" : "study").increment();
         meterRegistry.summary("studyon.study_logs.focus_minutes").record(request.focusSeconds() / 60.0);
         if (request.postureScore() != null) {

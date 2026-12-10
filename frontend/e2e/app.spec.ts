@@ -78,3 +78,22 @@ test('비밀번호를 잊으면 메일로 받은 링크에서 새 비밀번호�
   await page.getByRole('button', { name: '비밀번호 변경' }).click()
   await expect(page).toHaveURL(/\/login$/)
 })
+
+test('대시보드에서 과목별 공부 시간을 보고 시험 D-day 를 등록한다', async ({ page }) => {
+  await mockApi(page)
+  await page.goto('/login')
+  await page.getByLabel('이메일').fill('tester@studyon.dev')
+  await page.getByLabel('비밀번호').fill('password1234')
+  await page.getByRole('button', { name: '로그인' }).last().click()
+
+  await expect(page.getByText('과목별 공부 시간')).toBeVisible()
+  await expect(page.getByText('알고리즘')).toBeVisible()
+
+  await page.getByRole('button', { name: '+ 추가' }).click()
+  await page.getByLabel('시험 이름').fill('정보처리기사 필기')
+  const future = new Date(Date.now() + 10 * 86_400_000).toISOString().slice(0, 10)
+  await page.getByLabel('시험 날짜').fill(future)
+  await page.getByRole('button', { name: '저장' }).click()
+  await expect(page.getByText('D-10')).toBeVisible()
+  await expect(page.getByText('정보처리기사 필기')).toBeVisible()
+})

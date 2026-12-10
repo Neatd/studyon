@@ -42,6 +42,14 @@ public enum ErrorCode {
     // 학습 기록
     INVALID_STUDY_LOG(HttpStatus.BAD_REQUEST, "학습 기록 시간이 올바르지 않습니다."),
 
+    // 과목 / 시험
+    SUBJECT_NOT_FOUND(HttpStatus.NOT_FOUND, "과목을 찾을 수 없습니다."),
+    DUPLICATE_SUBJECT(HttpStatus.CONFLICT, "같은 이름의 과목이 이미 있어요."),
+    SUBJECT_LIMIT(HttpStatus.BAD_REQUEST, "과목은 20개까지 만들 수 있어요."),
+    EXAM_NOT_FOUND(HttpStatus.NOT_FOUND, "시험 일정을 찾을 수 없습니다."),
+    EXAM_LIMIT(HttpStatus.BAD_REQUEST, "다가오는 시험은 10개까지 등록할 수 있어요."),
+    EXAM_IN_PAST(HttpStatus.BAD_REQUEST, "지난 날짜로는 시험을 등록할 수 없어요."),
+
     // AI 코치
     COACH_DAILY_LIMIT(HttpStatus.TOO_MANY_REQUESTS, "오늘은 리포트를 더 만들 수 없어요. 내일 다시 시도해주세요."),
     COACH_NOT_ENOUGH_DATA(HttpStatus.BAD_REQUEST, "최근 7일 학습 기록이 있어야 리포트를 만들 수 있어요.");

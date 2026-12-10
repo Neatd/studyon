@@ -56,6 +56,17 @@ class PasswordResetTest extends IntegrationTest {
     }
 
     @Test
+    void 재설정을_요청한_뒤에도_탈퇴할_수_있다() throws Exception {
+        signup("bye@studyon.dev", "탈퇴");
+        forgot("bye@studyon.dev");
+        String body = login("bye@studyon.dev").getResponse().getContentAsString();
+        String bearer = "Bearer " + com.jayway.jsonpath.JsonPath.read(body, "$.accessToken");
+        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete("/api/members/me")
+                        .header("Authorization", bearer))
+                .andExpect(status().isNoContent());
+    }
+
+    @Test
     void 잘못된_토큰은_거절된다() throws Exception {
         reset("not-a-real-token", "newPassword5678")
                 .andExpect(status().isBadRequest())

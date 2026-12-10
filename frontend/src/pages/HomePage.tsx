@@ -5,6 +5,8 @@ import type { StudyLogSummary } from '@/api/types'
 import { StudyCard } from '@/components/StudyCard'
 import { CoachCard } from '@/features/coach/CoachCard'
 import { GoalCard } from '@/features/goal/GoalCard'
+import { ExamCard } from '@/features/subject/ExamCard'
+import { SubjectStatsCard } from '@/features/subject/SubjectStatsCard'
 import { PostureReport } from '@/features/posture/PostureReport'
 import { Card, EmptyState, LinkButton, PageLoader } from '@/components/ui'
 import { formatDateTime, formatDuration, weekdayLabel } from '@/lib/format'
@@ -90,6 +92,10 @@ function Dashboard() {
             <PostureReport summary={summary.data} />
           </div>
         )}
+        <div className="mt-4 grid gap-4 lg:grid-cols-[3fr_2fr]">
+          <SubjectStatsCard />
+          <ExamCard />
+        </div>
         <div className="mt-4">
           <CoachCard />
         </div>

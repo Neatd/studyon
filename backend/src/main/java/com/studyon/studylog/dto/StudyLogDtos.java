@@ -29,7 +29,8 @@ public final class StudyLogDtos {
             @NotNull @PositiveOrZero @Max(86_400) Integer focusSeconds,
             @NotNull @PositiveOrZero @Max(10_000) Integer postureWarnings,
             @Min(0) @Max(100) Integer postureScore,
-            Map<PostureIssue, @PositiveOrZero @Max(10_000) Integer> postureIssues
+            Map<PostureIssue, @PositiveOrZero @Max(10_000) Integer> postureIssues,
+            Long subjectId
     ) {
     }
 
@@ -37,6 +38,7 @@ public final class StudyLogDtos {
             Long id,
             Long studyId,
             String studyName,
+            Long subjectId,
             LocalDateTime startedAt,
             LocalDateTime endedAt,
             int focusSeconds,
@@ -48,6 +50,7 @@ public final class StudyLogDtos {
                     log.getId(),
                     log.getStudy() == null ? null : log.getStudy().getId(),
                     log.getStudy() == null ? null : log.getStudy().getName(),
+                    log.getSubjectId(),
                     log.getStartedAt(),
                     log.getEndedAt(),
                     log.getFocusSeconds(),

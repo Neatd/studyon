@@ -2,6 +2,8 @@ package com.studyon.member.service;
 
 import com.studyon.auth.domain.RefreshTokenRepository;
 import com.studyon.auth.password.PasswordResetTokenRepository;
+import com.studyon.subject.domain.ExamRepository;
+import com.studyon.subject.domain.SubjectRepository;
 import com.studyon.coach.domain.CoachReportRepository;
 import com.studyon.global.error.BusinessException;
 import com.studyon.global.error.ErrorCode;
@@ -42,6 +44,8 @@ public class MemberService {
     private final PasswordEncoder passwordEncoder;
     private final Clock clock;
     private final PasswordResetTokenRepository passwordResetTokenRepository;
+    private final SubjectRepository subjectRepository;
+    private final ExamRepository examRepository;
 
     public MemberResponse me(Long memberId) {
         return MemberResponse.from(getMember(memberId));
@@ -95,9 +99,12 @@ public class MemberService {
         List<Long> ledStudyIds = ledStudies.stream().map(Study::getId).toList();
 
         refreshTokenRepository.deleteAllByMemberId(memberId);
+        passwordResetTokenRepository.deleteAllByMemberId(memberId);
         coachReportRepository.deleteAllByMemberId(memberId);
         studyLogRepository.deletePostureIssuesByMemberId(memberId);
         studyLogRepository.deleteAllByMemberId(memberId);
+        examRepository.deleteAllByMemberId(memberId);
+        subjectRepository.deleteAllByMemberId(memberId);
         postRepository.deleteAllByAuthorId(memberId);
         for (Long studyId : ledStudyIds) {
             postRepository.deleteAllByStudyId(studyId);
