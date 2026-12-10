@@ -66,7 +66,6 @@ public class StudyController {
         return studyService.recruiting(memberId, Pages.newestFirst(page, size, "createdAt"));
     }
 
-    @Operation(summary = "내 스터디")
     @Operation(summary = "추천 스터디", description = "관심 분야 + 최근 7일 스터디원 집중 시간으로 점수를 매기고, 추천 이유를 함께 준다")
     @GetMapping("/studies/recommended")
     public List<RecommendedStudy> recommended(@LoginMember Long memberId, @RequestParam(defaultValue = "6") int size) {
@@ -98,6 +97,7 @@ public class StudyController {
         return studyService.joinByInviteCode(code, memberId);
     }
 
+    @Operation(summary = "내 스터디")
     @GetMapping("/studies/me")
     public PageResponse<StudySummary> myStudies(@LoginMember Long memberId,
                                                 @RequestParam(defaultValue = "0") int page,
