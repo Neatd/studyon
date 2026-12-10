@@ -1,0 +1,92 @@
+package com.studyon.member.service;
+
+import com.studyon.auth.domain.RefreshTokenRepository;
+import com.studyon.global.error.BusinessException;
+import com.studyon.global.error.ErrorCode;
+import com.studyon.member.domain.Member;
+import com.studyon.member.domain.MemberRepository;
+import com.studyon.member.dto.MemberDtos.ChangePasswordRequest;
+import com.studyon.member.dto.MemberDtos.MemberResponse;
+import com.studyon.member.dto.MemberDtos.UpdateProfileRequest;
+import com.studyon.post.domain.PostRepository;
+import com.studyon.study.domain.Study;
+import com.studyon.study.domain.StudyMemberRepository;
+import com.studyon.study.domain.StudyRepository;
+import com.studyon.studylog.domain.StudyLogRepository;
+import lombok.RequiredArgsConstructor;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.util.List;
+
+@Service
+@RequiredArgsConstructor
+@Transactional(readOnly = true)
+public class MemberService {
+
+    private final MemberRepository memberRepository;
+    private final RefreshTokenRepository refreshTokenRepository;
+    private final StudyRepository studyRepository;
+    private final StudyMemberRepository studyMemberRepository;
+    private final PostRepository postRepository;
+    private final StudyLogRepository studyLogRepository;
+    private final PasswordEncoder passwordEncoder;
+
+    public MemberResponse me(Long memberId) {
+        return MemberResponse.from(getMember(memberId));
+    }
+
+    @Transactional
+    public MemberResponse updateProfile(Long memberId, UpdateProfileRequest request) {
+        Member member = getMember(memberId);
+        member.changeProfile(request.nickname().trim(), request.interests());
+        return MemberResponse.from(member);
+    }
+
+    /** 비밀번호 변경 시 모든 기기의 refresh token 을 폐기해 다른 곳의 로그인을 끊는다. */
+    @Transactional
+    public void changePassword(Long memberId, ChangePasswordRequest request) {
+        Member member = getMember(memberId);
+        if (!passwordEncoder.matches(request.currentPassword(), member.getPassword())) {
+            throw new BusinessException(ErrorCode.WRONG_PASSWORD);
+        }
+        member.changePassword(passwordEncoder.encode(request.newPassword()));
+        refreshTokenRepository.deleteAllByMemberId(memberId);
+    }
+
+    /**
+     * 회원 탈퇴
+     * - 다른 멤버가 남아 있는 스터디의 스터디장이면 탈퇴 불가 (스터디가 주인 없이 남는 것 방지)
+     * - 혼자 남은 스터디는 함께 삭제, 작성 글/학습 기록/가입 정보는 삭제
+     */
+    @Transactional
+    public void withdraw(Long memberId) {
+        Member member = getMember(memberId);
+        List<Study> ledStudies = studyRepository.findByLeaderId(memberId);
+        if (ledStudies.stream().anyMatch(s -> s.getMemberCount() > 1)) {
+            throw new BusinessException(ErrorCode.LEADER_CANNOT_WITHDRAW);
+        }
+        List<Long> ledStudyIds = ledStudies.stream().map(Study::getId).toList();
+
+        refreshTokenRepository.deleteAllByMemberId(memberId);
+        studyLogRepository.deleteAllByMemberId(memberId);
+        postRepository.deleteAllByAuthorId(memberId);
+        for (Long studyId : ledStudyIds) {
+            postRepository.deleteAllByStudyId(studyId);
+            studyLogRepository.detachStudy(studyId);
+            studyMemberRepository.deleteAllByStudyId(studyId);
+            studyRepository.deleteById(studyId);
+        }
+        // 가입했던 다른 스터디들의 인원 수 감소
+        studyRepository.decreaseMemberCountOfJoinedStudies(memberId);
+        studyMemberRepository.deleteAllByMemberId(memberId);
+
+        memberRepository.delete(memberRepository.findById(member.getId()).orElseThrow());
+    }
+
+    private Member getMember(Long memberId) {
+        return memberRepository.findById(memberId)
+                .orElseThrow(() -> new BusinessException(ErrorCode.MEMBER_NOT_FOUND));
+    }
+}

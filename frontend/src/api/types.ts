@@ -1,0 +1,142 @@
+// 백엔드 DTO 와 1:1 로 맞춘 타입 (기존 프론트는 응답 구조를 추측해서 res.content 등을 바로 썼음)
+
+export type CategoryCode =
+  | 'IT_PROGRAMMING'
+  | 'IT'
+  | 'GAME_DEV'
+  | 'CREATIVE'
+  | 'ACADEMICS'
+  | 'CAREER'
+  | 'LIFE'
+
+export interface Category {
+  code: CategoryCode
+  label: string
+}
+
+export interface Page<T> {
+  content: T[]
+  page: number
+  size: number
+  totalElements: number
+  totalPages: number
+  hasNext: boolean
+}
+
+/** RFC 9457 ProblemDetail + code */
+export interface ApiProblem {
+  status: number
+  title?: string
+  detail?: string
+  code?: string
+  errors?: { field: string; message: string }[]
+}
+
+export interface Member {
+  id: number
+  email: string
+  nickname: string
+  interests: CategoryCode[]
+}
+
+export interface TokenResponse {
+  accessToken: string
+  expiresIn: number
+  member: Member
+}
+
+export type StudyRole = 'LEADER' | 'MEMBER'
+
+export interface StudySummary {
+  id: number
+  name: string
+  description: string
+  category: Category
+  memberCount: number
+  maxMembers: number
+  full: boolean
+  leader: { id: number; nickname: string }
+  createdAt: string
+}
+
+export interface StudyDetail extends StudySummary {
+  myRole: StudyRole | null
+}
+
+export interface StudyMember {
+  memberId: number
+  nickname: string
+  role: StudyRole
+  joinedAt: string
+}
+
+export interface StudyRequest {
+  name: string
+  description: string
+  category: CategoryCode
+  maxMembers: number
+}
+
+export interface Author {
+  id: number
+  nickname: string
+}
+
+export interface PostSummary {
+  id: number
+  studyId: number
+  title: string
+  preview: string
+  author: Author
+  createdAt: string
+}
+
+export interface FeedItem extends PostSummary {
+  studyName: string
+}
+
+export interface PostDetail {
+  id: number
+  studyId: number
+  studyName: string
+  title: string
+  content: string
+  author: Author
+  createdAt: string
+  updatedAt: string
+  editable: boolean
+  deletable: boolean
+}
+
+export interface StudyLog {
+  id: number
+  studyId: number | null
+  studyName: string | null
+  startedAt: string
+  endedAt: string
+  focusSeconds: number
+  postureWarnings: number
+}
+
+export interface StudyLogSummary {
+  todayFocusSeconds: number
+  todayPostureWarnings: number
+  todaySessions: number
+  weekFocusSeconds: number
+  daily: { date: string; focusSeconds: number; postureWarnings: number }[]
+}
+
+export type RankingPeriod = 'DAY' | 'WEEK' | 'MONTH'
+
+export interface RankingItem {
+  rank: number
+  id: number
+  name: string
+  totalSeconds: number
+}
+
+export interface VideoToken {
+  serverUrl: string
+  roomName: string
+  token: string
+}

@@ -1,0 +1,57 @@
+package com.studyon.studylog.domain;
+
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.repository.EntityGraph;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
+
+import java.time.LocalDateTime;
+import java.util.List;
+
+public interface StudyLogRepository extends JpaRepository<StudyLog, Long> {
+
+    @EntityGraph(attributePaths = "study")
+    Page<StudyLog> findByMemberId(Long memberId, Pageable pageable);
+
+    List<StudyLog> findByMemberIdAndStartedAtGreaterThanEqual(Long memberId, LocalDateTime from);
+
+    @Query("""
+            select new com.studyon.studylog.domain.StudyLogTotals(
+                coalesce(sum(l.focusSeconds), 0L), coalesce(sum(l.postureWarnings), 0L), count(l))
+            from StudyLog l
+            where l.member.id = :memberId and l.startedAt >= :from
+            """)
+    StudyLogTotals sumByMemberSince(@Param("memberId") Long memberId, @Param("from") LocalDateTime from);
+
+    /** 기간 내 집중 시간 랭킹 (회원) — DB 에서 GROUP BY 로 집계 */
+    @Query("""
+            select new com.studyon.studylog.domain.MemberRankingRow(m.id, m.nickname, sum(l.focusSeconds))
+            from StudyLog l join l.member m
+            where l.startedAt >= :from
+            group by m.id, m.nickname
+            order by sum(l.focusSeconds) desc, m.id asc
+            """)
+    List<MemberRankingRow> rankMembers(@Param("from") LocalDateTime from, Pageable pageable);
+
+    /** 기간 내 집중 시간 랭킹 (스터디) — 스터디 화상방에서 공부한 기록만 집계 */
+    @Query("""
+            select new com.studyon.studylog.domain.StudyRankingRow(s.id, s.name, sum(l.focusSeconds))
+            from StudyLog l join l.study s
+            where l.startedAt >= :from
+            group by s.id, s.name
+            order by sum(l.focusSeconds) desc, s.id asc
+            """)
+    List<StudyRankingRow> rankStudies(@Param("from") LocalDateTime from, Pageable pageable);
+
+    /** 스터디가 삭제되어도 회원의 학습 기록은 남긴다 (스터디 연결만 끊음) */
+    @Modifying(clearAutomatically = true)
+    @Query("update StudyLog l set l.study = null where l.study.id = :studyId")
+    void detachStudy(@Param("studyId") Long studyId);
+
+    @Modifying(clearAutomatically = true)
+    @Query("delete from StudyLog l where l.member.id = :memberId")
+    void deleteAllByMemberId(@Param("memberId") Long memberId);
+}

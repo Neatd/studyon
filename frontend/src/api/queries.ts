@@ -1,0 +1,117 @@
+import { keepPreviousData, queryOptions } from '@tanstack/react-query'
+import { api } from './client'
+import type {
+  Category,
+  CategoryCode,
+  FeedItem,
+  Member,
+  Page,
+  PostDetail,
+  PostSummary,
+  RankingItem,
+  RankingPeriod,
+  StudyDetail,
+  StudyLog,
+  StudyLogSummary,
+  StudyMember,
+  StudySummary,
+} from './types'
+
+/**
+ * TanStack Query 의 queryOptions 패턴: 쿼리 키와 요청 함수를 한 곳에서 정의해
+ * 컴포넌트(useQuery), 무효화(invalidateQueries), 프리패치에서 같은 정의를 재사용한다.
+ */
+
+export const keys = {
+  categories: ['categories'] as const,
+  me: ['members', 'me'] as const,
+  studies: ['studies'] as const,
+  studySearch: (p: object) => ['studies', 'search', p] as const,
+  recruiting: ['studies', 'recruiting'] as const,
+  myStudies: (page: number) => ['studies', 'me', page] as const,
+  study: (id: number) => ['studies', id] as const,
+  studyMembers: (id: number) => ['studies', id, 'members'] as const,
+  studyPosts: (id: number, page: number) => ['studies', id, 'posts', page] as const,
+  post: (id: number) => ['posts', id] as const,
+  feed: ['posts', 'feed'] as const,
+  logSummary: ['study-logs', 'summary'] as const,
+  myLogs: (page: number) => ['study-logs', 'me', page] as const,
+  ranking: (type: 'members' | 'studies', period: RankingPeriod) => ['rankings', type, period] as const,
+}
+
+export const categoriesQuery = queryOptions({
+  queryKey: keys.categories,
+  queryFn: async () => (await api.get<Category[]>('/categories')).data,
+  staleTime: Infinity,
+})
+
+export const meQuery = queryOptions({
+  queryKey: keys.me,
+  queryFn: async () => (await api.get<Member>('/members/me')).data,
+})
+
+export const studySearchQuery = (params: { category?: CategoryCode; keyword?: string; page: number }) =>
+  queryOptions({
+    queryKey: keys.studySearch(params),
+    queryFn: async () =>
+      (await api.get<Page<StudySummary>>('/studies', { params: { ...params, size: 12 } })).data,
+    placeholderData: keepPreviousData,
+  })
+
+export const recruitingQuery = queryOptions({
+  queryKey: keys.recruiting,
+  queryFn: async () => (await api.get<Page<StudySummary>>('/studies/recruiting', { params: { size: 6 } })).data,
+})
+
+export const myStudiesQuery = (page = 0) =>
+  queryOptions({
+    queryKey: keys.myStudies(page),
+    queryFn: async () => (await api.get<Page<StudySummary>>('/studies/me', { params: { page } })).data,
+  })
+
+export const studyQuery = (id: number) =>
+  queryOptions({
+    queryKey: keys.study(id),
+    queryFn: async () => (await api.get<StudyDetail>(`/studies/${id}`)).data,
+  })
+
+export const studyMembersQuery = (id: number) =>
+  queryOptions({
+    queryKey: keys.studyMembers(id),
+    queryFn: async () => (await api.get<StudyMember[]>(`/studies/${id}/members`)).data,
+  })
+
+export const studyPostsQuery = (id: number, page: number) =>
+  queryOptions({
+    queryKey: keys.studyPosts(id, page),
+    queryFn: async () => (await api.get<Page<PostSummary>>(`/studies/${id}/posts`, { params: { page } })).data,
+    placeholderData: keepPreviousData,
+  })
+
+export const postQuery = (id: number) =>
+  queryOptions({
+    queryKey: keys.post(id),
+    queryFn: async () => (await api.get<PostDetail>(`/posts/${id}`)).data,
+  })
+
+export const feedQuery = queryOptions({
+  queryKey: keys.feed,
+  queryFn: async () => (await api.get<Page<FeedItem>>('/posts/feed', { params: { size: 6 } })).data,
+})
+
+export const logSummaryQuery = queryOptions({
+  queryKey: keys.logSummary,
+  queryFn: async () => (await api.get<StudyLogSummary>('/study-logs/me/summary')).data,
+})
+
+export const myLogsQuery = (page = 0) =>
+  queryOptions({
+    queryKey: keys.myLogs(page),
+    queryFn: async () => (await api.get<Page<StudyLog>>('/study-logs/me', { params: { page, size: 5 } })).data,
+  })
+
+export const rankingQuery = (type: 'members' | 'studies', period: RankingPeriod) =>
+  queryOptions({
+    queryKey: keys.ranking(type, period),
+    queryFn: async () => (await api.get<RankingItem[]>(`/rankings/${type}`, { params: { period, limit: 20 } })).data,
+  })

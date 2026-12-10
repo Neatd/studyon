@@ -1,0 +1,10 @@
+# docker-compose / 운영 환경 (SPRING_PROFILES_ACTIVE=prod)
+# DB_URL, DB_USERNAME, DB_PASSWORD, JWT_SECRET, LIVEKIT_* 는 환경변수로 주입
+spring:
+  jpa:
+    properties:
+      hibernate:
+        format_sql: false
+logging:
+  level:
+    root: INFO

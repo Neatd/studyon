@@ -1,0 +1,58 @@
+package com.studyon.global.error;
+
+import org.springframework.http.HttpStatus;
+
+/**
+ * 서비스 전체에서 쓰는 에러 코드
+ * 프론트는 HTTP 상태 코드 + code 문자열로 분기하고, detail 은 사용자에게 그대로 보여줄 수 있다.
+ */
+public enum ErrorCode {
+
+    // 공통
+    INVALID_INPUT(HttpStatus.BAD_REQUEST, "입력값이 올바르지 않습니다."),
+    INTERNAL_ERROR(HttpStatus.INTERNAL_SERVER_ERROR, "서버 오류가 발생했습니다."),
+
+    // 인증
+    AUTH_REQUIRED(HttpStatus.UNAUTHORIZED, "로그인이 필요합니다."),
+    INVALID_CREDENTIALS(HttpStatus.UNAUTHORIZED, "이메일 또는 비밀번호가 일치하지 않습니다."),
+    INVALID_REFRESH_TOKEN(HttpStatus.UNAUTHORIZED, "로그인이 만료되었습니다. 다시 로그인해주세요."),
+    ACCESS_DENIED(HttpStatus.FORBIDDEN, "권한이 없습니다."),
+
+    // 회원
+    MEMBER_NOT_FOUND(HttpStatus.NOT_FOUND, "회원을 찾을 수 없습니다."),
+    DUPLICATE_EMAIL(HttpStatus.CONFLICT, "이미 가입된 이메일입니다."),
+    WRONG_PASSWORD(HttpStatus.BAD_REQUEST, "현재 비밀번호가 일치하지 않습니다."),
+    LEADER_CANNOT_WITHDRAW(HttpStatus.CONFLICT, "다른 멤버가 있는 스터디의 스터디장은 탈퇴할 수 없습니다. 스터디를 먼저 정리해주세요."),
+
+    // 스터디
+    STUDY_NOT_FOUND(HttpStatus.NOT_FOUND, "스터디를 찾을 수 없습니다."),
+    ALREADY_JOINED(HttpStatus.CONFLICT, "이미 가입한 스터디입니다."),
+    STUDY_FULL(HttpStatus.CONFLICT, "스터디 정원이 가득 찼습니다."),
+    NOT_STUDY_MEMBER(HttpStatus.FORBIDDEN, "스터디 멤버만 이용할 수 있습니다."),
+    NOT_STUDY_LEADER(HttpStatus.FORBIDDEN, "스터디장만 할 수 있습니다."),
+    LEADER_CANNOT_LEAVE(HttpStatus.CONFLICT, "스터디장은 스터디를 탈퇴할 수 없습니다. 스터디를 삭제해주세요."),
+    MAX_MEMBERS_TOO_SMALL(HttpStatus.BAD_REQUEST, "정원은 현재 인원보다 적을 수 없습니다."),
+
+    // 게시글
+    POST_NOT_FOUND(HttpStatus.NOT_FOUND, "게시글을 찾을 수 없습니다."),
+    NOT_POST_AUTHOR(HttpStatus.FORBIDDEN, "작성자만 수정할 수 있습니다."),
+
+    // 학습 기록
+    INVALID_STUDY_LOG(HttpStatus.BAD_REQUEST, "학습 기록 시간이 올바르지 않습니다.");
+
+    private final HttpStatus status;
+    private final String message;
+
+    ErrorCode(HttpStatus status, String message) {
+        this.status = status;
+        this.message = message;
+    }
+
+    public HttpStatus status() {
+        return status;
+    }
+
+    public String message() {
+        return message;
+    }
+}

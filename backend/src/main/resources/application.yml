@@ -1,0 +1,52 @@
+spring:
+  application:
+    name: studyon
+  profiles:
+    default: local
+  datasource:
+    url: ${DB_URL:jdbc:mysql://localhost:3306/studyon?serverTimezone=Asia/Seoul&characterEncoding=UTF-8}
+    username: ${DB_USERNAME:studyon}
+    password: ${DB_PASSWORD:}
+  jpa:
+    open-in-view: false # 영속성 컨텍스트를 서비스 계층에서만 사용 (커넥션 점유/지연로딩 남용 방지)
+    hibernate:
+      ddl-auto: none # 스키마는 Flyway 가 관리 (db/migration)
+    properties:
+      hibernate:
+        default_batch_fetch_size: 100
+  flyway:
+    enabled: true
+  mvc:
+    problemdetails:
+      enabled: true # 프레임워크 예외도 RFC 9457 ProblemDetail 형식으로 응답
+
+server:
+  port: ${PORT:8080}
+  forward-headers-strategy: framework
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+
+springdoc:
+  swagger-ui:
+    path: /swagger-ui.html
+
+app:
+  zone: Asia/Seoul
+  jwt:
+    issuer: studyon
+    # 32바이트 이상 랜덤 문자열 (운영에서는 반드시 환경변수로 주입)
+    secret: ${JWT_SECRET:local-dev-secret-change-me-please-0123456789}
+    access-token-ttl: 15m
+    refresh-token-ttl: 14d
+    secure-cookie: ${COOKIE_SECURE:false}
+  cors:
+    allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:5173}
+  livekit:
+    url: ${LIVEKIT_URL:ws://localhost:7880}
+    api-key: ${LIVEKIT_API_KEY:devkey}
+    api-secret: ${LIVEKIT_API_SECRET:local-livekit-secret-change-me-0123456789}
+    token-ttl: 2h

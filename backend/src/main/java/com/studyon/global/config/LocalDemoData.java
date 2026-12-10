@@ -1,0 +1,82 @@
+package com.studyon.global.config;
+
+import com.studyon.auth.dto.AuthDtos.SignupRequest;
+import com.studyon.auth.service.AuthService;
+import com.studyon.member.domain.Category;
+import com.studyon.member.domain.MemberRepository;
+import com.studyon.study.domain.StudyRepository;
+import com.studyon.study.dto.StudyDtos.StudyDetail;
+import com.studyon.study.dto.StudyDtos.StudyRequest;
+import com.studyon.study.service.StudyService;
+import com.studyon.studylog.domain.StudyLog;
+import com.studyon.studylog.domain.StudyLogRepository;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.boot.ApplicationArguments;
+import org.springframework.boot.ApplicationRunner;
+import org.springframework.context.annotation.Profile;
+import org.springframework.stereotype.Component;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.time.Clock;
+import java.time.LocalDateTime;
+import java.util.List;
+import java.util.Set;
+
+/**
+ * local 프로필에서만 동작하는 데모 데이터
+ * 로그인: demo@studyon.dev / password1234
+ * (기존 TestDataInit 은 모든 환경에서 실행되고, 재시작할 때마다 같은 회원이 중복으로 들어갔음)
+ */
+@Slf4j
+@Profile("local")
+@Component
+@RequiredArgsConstructor
+public class LocalDemoData implements ApplicationRunner {
+
+    private static final String PASSWORD = "password1234";
+
+    private final AuthService authService;
+    private final StudyService studyService;
+    private final MemberRepository memberRepository;
+    private final StudyRepository studyRepository;
+    private final StudyLogRepository studyLogRepository;
+    private final Clock clock;
+
+    @Override
+    @Transactional
+    public void run(ApplicationArguments args) {
+        if (memberRepository.existsByEmail("demo@studyon.dev")) {
+            return;
+        }
+        Long demo = authService.signup(new SignupRequest("demo@studyon.dev", PASSWORD, "데모유저", Set.of(Category.IT_PROGRAMMING))).id();
+        Long kim = authService.signup(new SignupRequest("kim@studyon.dev", PASSWORD, "김코딩", Set.of(Category.CAREER))).id();
+        Long lee = authService.signup(new SignupRequest("lee@studyon.dev", PASSWORD, "이알고", Set.of(Category.ACADEMICS))).id();
+
+        StudyDetail algo = studyService.create(kim, new StudyRequest("매일 알고리즘 1문제", "백준/프로그래머스 하루 한 문제 풀고 인증해요.", Category.IT_PROGRAMMING, 8));
+        StudyDetail toeic = studyService.create(lee, new StudyRequest("토익 900 목표반", "주 3회 캠스터디 + 모의고사 리뷰", Category.ACADEMICS, 6));
+        studyService.create(kim, new StudyRequest("면접 스터디", "CS 질문 돌아가며 답변하기", Category.CAREER, 4));
+        studyService.create(demo, new StudyRequest("새벽 6시 기상 스터디", "기상 인증 후 1시간 공부", Category.LIFE, 10));
+
+        studyService.join(algo.id(), demo);
+        studyService.join(toeic.id(), kim);
+
+        LocalDateTime now = LocalDateTime.now(clock);
+        List<Object[]> logs = List.of(
+                new Object[]{demo, algo.id(), 0, 3600, 2},
+                new Object[]{demo, null, 1, 5400, 5},
+                new Object[]{demo, algo.id(), 2, 2700, 1},
+                new Object[]{kim, algo.id(), 0, 7200, 3},
+                new Object[]{kim, toeic.id(), 3, 4800, 0},
+                new Object[]{lee, toeic.id(), 0, 6000, 4});
+        for (Object[] l : logs) {
+            LocalDateTime start = now.minusDays((Integer) l[2]).withHour(9).withMinute(0);
+            int seconds = (Integer) l[3];
+            studyLogRepository.save(new StudyLog(
+                    memberRepository.getReferenceById((Long) l[0]),
+                    l[1] == null ? null : studyRepository.getReferenceById((Long) l[1]),
+                    start, start.plusSeconds(seconds), seconds, (Integer) l[4]));
+        }
+        log.info("데모 데이터 생성 완료 — 로그인: demo@studyon.dev / {}", PASSWORD);
+    }
+}
