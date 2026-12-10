@@ -13,6 +13,8 @@ const LoginPage = lazy(() => import('./pages/LoginPage'))
 const SignupPage = lazy(() => import('./pages/SignupPage'))
 const OAuthCallbackPage = lazy(() => import('./pages/OAuthCallbackPage'))
 const ConsentPage = lazy(() => import('./pages/ConsentPage'))
+const ForgotPasswordPage = lazy(() => import('./pages/PasswordResetPages').then((m) => ({ default: m.ForgotPasswordPage })))
+const ResetPasswordPage = lazy(() => import('./pages/PasswordResetPages').then((m) => ({ default: m.ResetPasswordPage })))
 const TermsPage = lazy(() => import('./pages/legal/LegalPage').then((m) => ({ default: m.TermsPage })))
 const PrivacyPage = lazy(() => import('./pages/legal/LegalPage').then((m) => ({ default: m.PrivacyPage })))
 const StudyFormPage = lazy(() => import('./pages/StudyFormPage'))
@@ -48,6 +50,8 @@ export const router = createBrowserRouter([
       { path: '/studies/:studyId', element: <StudyDetailPage /> },
       { path: '/ranking', element: <RankingPage /> },
       { path: '/terms', element: <TermsPage /> },
+      { path: '/forgot-password', element: <ForgotPasswordPage /> },
+      { path: '/reset-password', element: <ResetPasswordPage /> },
       { path: '/privacy', element: <PrivacyPage /> },
 
       // 로그인 필요

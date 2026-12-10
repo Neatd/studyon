@@ -19,4 +19,12 @@ GOOGLE_CLIENT_SECRET=
 KAKAO_CLIENT_ID=
 KAKAO_CLIENT_SECRET=
 
+# (선택) 비밀번호 재설정 메일 — 비워두면 메일 대신 서버 로그에 링크가 남습니다. 방법은 docs/EMAIL_AND_DOMAIN.md
+# 0원: Gmail 앱 비밀번호 (하루 약 500통)
+MAIL_HOST=          # 예: smtp.gmail.com
+MAIL_PORT=587
+MAIL_USERNAME=      # 예: myaccount@gmail.com
+MAIL_PASSWORD=      # Gmail 앱 비밀번호 16자리 (계정 비밀번호 아님)
+MAIL_FROM=          # 예: StudyOn <myaccount@gmail.com>  (Gmail 은 보내는 주소가 계정 주소와 같아야 함)
+
 # BACKEND_IMAGE / FRONTEND_IMAGE 는 배포 워크플로가 자동으로 채웁니다.

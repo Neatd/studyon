@@ -1,6 +1,7 @@
 package com.studyon.member.service;
 
 import com.studyon.auth.domain.RefreshTokenRepository;
+import com.studyon.auth.password.PasswordResetTokenRepository;
 import com.studyon.coach.domain.CoachReportRepository;
 import com.studyon.global.error.BusinessException;
 import com.studyon.global.error.ErrorCode;
@@ -40,6 +41,7 @@ public class MemberService {
     private final StudyLogRepository studyLogRepository;
     private final PasswordEncoder passwordEncoder;
     private final Clock clock;
+    private final PasswordResetTokenRepository passwordResetTokenRepository;
 
     public MemberResponse me(Long memberId) {
         return MemberResponse.from(getMember(memberId));
@@ -75,6 +77,7 @@ public class MemberService {
         }
         member.changePassword(passwordEncoder.encode(request.newPassword()));
         refreshTokenRepository.deleteAllByMemberId(memberId);
+        passwordResetTokenRepository.deleteAllByMemberId(memberId);
     }
 
     /**

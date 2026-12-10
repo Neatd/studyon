@@ -17,8 +17,16 @@ public record AppProperties(
         LiveKit livekit,
         Coach coach,
         OAuth oauth,
-        RateLimit rateLimit
+        RateLimit rateLimit,
+        Mail mail
 ) {
+
+    /**
+     * 메일 발송. baseUrl 은 메일 속 링크의 주소 (도메인을 바꾸면 APP_BASE_URL 만 바꾸면 된다)
+     * SMTP 서버 자체는 spring.mail.* (MAIL_HOST 등) 로 설정하고, 비어 있으면 메일 내용을 로그로만 남긴다.
+     */
+    public record Mail(String from, String baseUrl, Duration passwordResetTtl) {
+    }
 
     /** IP 별 요청 수 제한 (무차별 로그인 시도, 과도한 호출 방지) */
     public record RateLimit(boolean enabled, int authPerMinute, int apiPerMinute) {

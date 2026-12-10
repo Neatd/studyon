@@ -16,6 +16,18 @@ spring:
         default_batch_fetch_size: 100
   flyway:
     enabled: true
+  mail:
+    # 비어 있으면 메일을 실제로 보내지 않고 로그로 남긴다 (docs/EMAIL_AND_DOMAIN.md 참고)
+    host: ${MAIL_HOST:}
+    port: ${MAIL_PORT:587}
+    username: ${MAIL_USERNAME:}
+    password: ${MAIL_PASSWORD:}
+    properties:
+      mail.smtp.auth: true
+      mail.smtp.starttls.enable: true
+      mail.smtp.connectiontimeout: 5000
+      mail.smtp.timeout: 5000
+      mail.smtp.writetimeout: 5000
   mvc:
     problemdetails:
       enabled: true # 프레임워크 예외도 RFC 9457 ProblemDetail 형식으로 응답
@@ -25,6 +37,9 @@ server:
   forward-headers-strategy: framework
 
 management:
+  health:
+    mail:
+      enabled: false # SMTP 장애가 서비스 헬스체크(배포 판정)를 실패시키지 않도록
   endpoints:
     web:
       exposure:
@@ -39,6 +54,10 @@ springdoc:
 
 app:
   zone: Asia/Seoul
+  mail:
+    from: ${MAIL_FROM:StudyOn <no-reply@studyon.local>}
+    base-url: ${APP_BASE_URL:http://localhost:5173}   # 메일 속 링크가 가리킬 프론트 주소
+    password-reset-ttl: 30m
   rate-limit:
     enabled: true
     auth-per-minute: ${RATE_LIMIT_AUTH:10}     # 로그인/회원가입/토큰 갱신: IP 당 1분에 10번

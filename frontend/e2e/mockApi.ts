@@ -44,6 +44,8 @@ export async function mockApi(page: Page, options: { termsAgreed?: boolean } = {
       return json(route, 200, token)
     }
     if (path === '/auth/providers') return json(route, 200, [])
+    if (path === '/auth/password/forgot' && method === 'POST') return route.fulfill({ status: 204 })
+    if (path === '/auth/password/reset' && method === 'POST') return route.fulfill({ status: 204 })
     if (path === '/members/me/consent' && method === 'POST') {
       member.termsAgreed = true
       return json(route, 200, member)

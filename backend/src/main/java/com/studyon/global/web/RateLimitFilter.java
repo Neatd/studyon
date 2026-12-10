@@ -29,7 +29,9 @@ import java.util.Set;
 @Order(Ordered.HIGHEST_PRECEDENCE + 20)
 public class RateLimitFilter extends OncePerRequestFilter {
 
-    private static final Set<String> AUTH_PATHS = Set.of("/api/auth/login", "/api/auth/signup", "/api/auth/refresh");
+    private static final Set<String> AUTH_PATHS = Set.of(
+            "/api/auth/login", "/api/auth/signup", "/api/auth/refresh",
+            "/api/auth/password/forgot", "/api/auth/password/reset");
 
     private final AppProperties.RateLimit properties;
     private final RateLimiter limiter = new RateLimiter(System::currentTimeMillis);

@@ -27,6 +27,7 @@ dependencies {
     // Web / Validation
     implementation("org.springframework.boot:spring-boot-starter-webmvc")
     implementation("org.springframework.boot:spring-boot-starter-validation")
+    implementation("org.springframework.boot:spring-boot-starter-mail") // 비밀번호 재설정 메일 (SMTP 미설정 시 로그로 대체)
     implementation("org.springframework.boot:spring-boot-starter-actuator")
     implementation("io.micrometer:micrometer-registry-prometheus") // /actuator/prometheus (서버 내부에서만 접근)
 

@@ -49,6 +49,12 @@ services:
       GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
       KAKAO_CLIENT_ID: ${KAKAO_CLIENT_ID:-}
       KAKAO_CLIENT_SECRET: ${KAKAO_CLIENT_SECRET:-}
+      APP_BASE_URL: https://${DOMAIN}             # 메일 속 링크 주소 (도메인을 바꾸면 자동으로 따라감)
+      MAIL_HOST: ${MAIL_HOST:-}                   # 비밀번호 재설정 메일 (비어 있으면 로그로만 남김)
+      MAIL_PORT: ${MAIL_PORT:-587}
+      MAIL_USERNAME: ${MAIL_USERNAME:-}
+      MAIL_PASSWORD: ${MAIL_PASSWORD:-}
+      MAIL_FROM: ${MAIL_FROM:-StudyOn <no-reply@${DOMAIN}>}
       DEMO_DATA: ${DEMO_DATA:-true}                # 면접관용 데모 계정 (끄려면 .env 에 DEMO_DATA=false)
     mem_limit: 700m # JVM heap = 75% of this (Dockerfile JAVA_TOOL_OPTIONS)
     expose:

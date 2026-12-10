@@ -44,6 +44,11 @@ export default function LoginPage() {
           <Field label="비밀번호" error={errors.password?.message}>
             <Input type="password" autoComplete="current-password" aria-invalid={!!errors.password} {...register('password')} />
           </Field>
+          <div className="-mt-2 text-right">
+            <Link to="/forgot-password" className="text-xs text-slate-500 hover:underline">
+              비밀번호를 잊으셨나요?
+            </Link>
+          </div>
           {login.isError && <p className="rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-700">{getErrorMessage(login.error)}</p>}
           <Button type="submit" className="w-full" size="lg" loading={login.isPending}>
             로그인

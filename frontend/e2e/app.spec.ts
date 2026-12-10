@@ -63,3 +63,18 @@ test('약관에 동의하지 않은 회원(소셜 가입 직후)은 동의 화�
   await submit.click()
   await expect(page.getByRole('heading', { name: /안녕하세요, 테스터님/ })).toBeVisible()
 })
+
+test('비밀번호를 잊으면 메일로 받은 링크에서 새 비밀번호를 설정한다', async ({ page }) => {
+  await mockApi(page)
+  await page.goto('/login')
+  await page.getByRole('link', { name: '비밀번호를 잊으셨나요?' }).click()
+  await page.getByLabel('이메일').fill('tester@studyon.dev')
+  await page.getByRole('button', { name: '재설정 링크 받기' }).click()
+  await expect(page.getByText('비밀번호 재설정 링크')).toBeVisible()
+
+  await page.goto('/reset-password?token=abc')
+  await page.getByLabel('새 비밀번호', { exact: true }).fill('newPassword5678')
+  await page.getByLabel('새 비밀번호 확인').fill('newPassword5678')
+  await page.getByRole('button', { name: '비밀번호 변경' }).click()
+  await expect(page).toHaveURL(/\/login$/)
+})
