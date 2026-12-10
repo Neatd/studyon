@@ -43,7 +43,7 @@ export default function LoginPage() {
           </Button>
         </form>
         <p className="mt-4 rounded-lg bg-slate-50 px-3 py-2 text-xs text-slate-500">
-          로컬 데모 계정: demo@studyon.dev / password1234
+          데모 계정: demo@studyon.dev / password1234
         </p>
       </Card>
       <p className="mt-6 text-center text-sm text-slate-500">

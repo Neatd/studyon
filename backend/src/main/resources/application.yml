@@ -36,6 +36,8 @@ springdoc:
 
 app:
   zone: Asia/Seoul
+  demo:
+    enabled: ${DEMO_DATA:false} # 데모 계정/스터디 자동 생성
   jwt:
     issuer: studyon
     # 32바이트 이상 랜덤 문자열 (운영에서는 반드시 환경변수로 주입)

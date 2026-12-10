@@ -212,6 +212,7 @@ cd frontend
 npm install
 npm run dev
 # → http://localhost:5173  (데모 계정: demo@studyon.dev / password1234)
+# 배포 서버도 기본으로 같은 데모 계정이 만들어집니다 (DEMO_DATA=false 로 끌 수 있음)
 ```
 
 화상 스터디까지 확인하려면 LiveKit 서버를 함께 띄웁니다.

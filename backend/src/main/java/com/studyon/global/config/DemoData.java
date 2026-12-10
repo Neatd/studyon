@@ -14,7 +14,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
-import org.springframework.context.annotation.Profile;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -24,15 +24,18 @@ import java.util.List;
 import java.util.Set;
 
 /**
- * local 프로필에서만 동작하는 데모 데이터
+ * 데모 데이터 (app.demo.enabled=true 일 때만 동작)
+ * - local 프로필: 기본으로 켜짐
+ * - 운영: 환경변수 DEMO_DATA=true 로 켜서 면접관이 바로 둘러볼 수 있는 계정을 만든다
  * 로그인: demo@studyon.dev / password1234
+ * 이미 데모 계정이 있으면 아무것도 하지 않으므로 재시작해도 중복으로 생기지 않는다.
  * (기존 TestDataInit 은 모든 환경에서 실행되고, 재시작할 때마다 같은 회원이 중복으로 들어갔음)
  */
 @Slf4j
-@Profile("local")
 @Component
+@ConditionalOnProperty(prefix = "app.demo", name = "enabled", havingValue = "true")
 @RequiredArgsConstructor
-public class LocalDemoData implements ApplicationRunner {
+public class DemoData implements ApplicationRunner {
 
     private static final String PASSWORD = "password1234";
 
