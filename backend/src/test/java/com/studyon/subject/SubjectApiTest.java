@@ -2,12 +2,12 @@ package com.studyon.subject;
 
 import com.jayway.jsonpath.JsonPath;
 import com.studyon.support.IntegrationTest;
+import com.studyon.support.MiddayClockConfig;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.MediaType;
 
 import java.time.Instant;
 import java.time.LocalDate;
-import java.time.ZoneId;
 import java.time.temporal.ChronoUnit;
 
 import static org.hamcrest.Matchers.hasSize;
@@ -74,7 +74,7 @@ class SubjectApiTest extends IntegrationTest {
     @Test
     void 시험_일정은_D_day_순으로_보이고_지난_날짜는_등록할_수_없다() throws Exception {
         String bearer = bearerOf("exam@studyon.dev", "시험");
-        LocalDate today = LocalDate.now(ZoneId.of("Asia/Seoul"));
+        LocalDate today = LocalDate.now(MiddayClockConfig.ZONE);
 
         createExam(bearer, "정보처리기사 필기", today.plusDays(30)).andExpect(status().isCreated());
         createExam(bearer, "토익", today.plusDays(3))
