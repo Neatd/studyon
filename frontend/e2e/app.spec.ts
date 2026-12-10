@@ -1,0 +1,48 @@
+import { expect, test } from '@playwright/test'
+import { mockApi } from './mockApi'
+
+test.beforeEach(async ({ page }) => {
+  await mockApi(page)
+})
+
+test('비로그인 사용자는 랜딩 화면을 보고, 로그인하면 대시보드로 이동한다', async ({ page }) => {
+  await page.goto('/')
+  await expect(page.getByRole('heading', { name: /같이 공부하고/ })).toBeVisible()
+
+  await page.getByRole('link', { name: '로그인', exact: true }).or(page.getByRole('button', { name: '로그인' })).first().click()
+  await page.getByLabel('이메일').fill('tester@studyon.dev')
+  await page.getByLabel('비밀번호').fill('password1234')
+  await page.getByRole('button', { name: '로그인' }).last().click()
+
+  await expect(page.getByRole('heading', { name: /안녕하세요, 테스터님/ })).toBeVisible()
+  await expect(page.getByText('오늘의 목표')).toBeVisible()
+  await expect(page.getByText('🔥 3일')).toBeVisible()
+  await expect(page.getByText('최근 7일 자세 리포트')).toBeVisible()
+  await expect(page.getByText('거북목·고개 숙임')).toBeVisible()
+  await expect(page.getByText('AI 학습 코치')).toBeVisible()
+})
+
+test('비밀번호가 틀리면 서버의 에러 메시지를 보여준다', async ({ page }) => {
+  await page.goto('/login')
+  await page.getByLabel('이메일').fill('tester@studyon.dev')
+  await page.getByLabel('비밀번호').fill('wrong-password')
+  await page.getByRole('button', { name: '로그인' }).last().click()
+  await expect(page.getByText('이메일 또는 비밀번호가 일치하지 않습니다.')).toBeVisible()
+})
+
+test('로그인이 필요한 화면에 바로 들어가면 로그인 화면으로 보낸다', async ({ page }) => {
+  await page.goto('/my/studies')
+  await expect(page).toHaveURL(/\/login$/)
+})
+
+test('스터디 검색어는 URL 에 저장되어 새로고침해도 유지된다', async ({ page }) => {
+  await page.goto('/studies')
+  await page.getByPlaceholder('스터디 이름으로 검색').fill('토익')
+  await page.getByRole('button', { name: '검색' }).click()
+
+  await expect(page).toHaveURL(/keyword=%ED%86%A0%EC%9D%B5|keyword=토익/)
+  await expect(page.getByText('토익 스터디')).toBeVisible()
+
+  await page.reload()
+  await expect(page.getByText('토익 스터디')).toBeVisible()
+})

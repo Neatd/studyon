@@ -28,5 +28,6 @@ export default defineConfig({
   test: {
     globals: true,
     environment: 'node',
+    include: ['src/**/*.test.ts'], // e2e/ 는 Playwright 가 실행
   },
 })
