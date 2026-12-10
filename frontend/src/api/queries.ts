@@ -17,7 +17,10 @@ import type {
   StudyLogSummary,
   StudyMember,
   StudySummary,
+  AdminReport,
+  AdminStats,
   AppNotification,
+  ReportStatus,
   Exam,
   RecommendedStudy,
   StudyBoard,
@@ -50,6 +53,9 @@ export const keys = {
   recommended: ['studies', 'recommended'] as const,
   studyBoard: (id: number) => ['studies', id, 'board'] as const,
   invite: (code: string) => ['invites', code] as const,
+  adminMe: ['admin', 'me'] as const,
+  adminStats: ['admin', 'stats'] as const,
+  adminReports: (status: string, page: number) => ['admin', 'reports', status, page] as const,
   notifications: ['notifications'] as const,
   unreadCount: ['notifications', 'unread-count'] as const,
   presence: ['presence'] as const,
@@ -212,4 +218,22 @@ export const studyBoardQuery = (studyId: number) =>
     queryKey: keys.studyBoard(studyId),
     queryFn: async () => (await api.get<StudyBoard>(`/studies/${studyId}/board`)).data,
     refetchInterval: 60_000, // "공부 중" 표시를 1분마다 갱신
+  })
+
+/** 운영자인지 (관리자 메뉴 표시용) */
+export const adminMeQuery = queryOptions({
+  queryKey: keys.adminMe,
+  queryFn: async () => (await api.get<{ admin: boolean }>('/admin/me')).data.admin,
+  staleTime: Infinity,
+})
+
+export const adminStatsQuery = queryOptions({
+  queryKey: keys.adminStats,
+  queryFn: async () => (await api.get<AdminStats>('/admin/stats')).data,
+})
+
+export const adminReportsQuery = (status: ReportStatus, page: number) =>
+  queryOptions({
+    queryKey: keys.adminReports(status, page),
+    queryFn: async () => (await api.get<Page<AdminReport>>('/admin/reports', { params: { status, page } })).data,
   })

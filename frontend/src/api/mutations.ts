@@ -9,6 +9,8 @@ import type {
   Member,
   PostDetail,
   PostureIssueCode,
+  ReportReason,
+  ReportTargetType,
   StudyDetail,
   StudyLog,
   StudyRequest,
@@ -333,5 +335,24 @@ export function useWeeklyGoal(studyId: number) {
       await api.put(`/studies/${studyId}/weekly-goal`, { minutes })
     },
     onSuccess: () => queryClient.invalidateQueries({ queryKey: keys.study(studyId) }),
+  })
+}
+
+// ── 신고 / 운영 ───────────────────────────────────────
+
+export function useReport() {
+  return useMutation({
+    mutationFn: async (body: { targetType: ReportTargetType; targetId: number; reason: ReportReason; detail?: string }) => {
+      await api.post('/reports', body)
+    },
+  })
+}
+
+export function useResolveReport() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async ({ id, action }: { id: number; action: 'HIDE' | 'DISMISS' }) =>
+      (await api.post<{ resolved: number }>(`/admin/reports/${id}/resolve`, { action })).data,
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['admin'] }),
   })
 }

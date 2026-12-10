@@ -14,6 +14,7 @@ import com.studyon.member.dto.MemberDtos.MemberResponse;
 import com.studyon.member.dto.MemberDtos.UpdateGoalRequest;
 import com.studyon.member.dto.MemberDtos.UpdateProfileRequest;
 import com.studyon.notification.domain.NotificationRepository;
+import com.studyon.report.domain.ReportRepository;
 import com.studyon.post.domain.PostRepository;
 import com.studyon.study.domain.Study;
 import com.studyon.study.domain.StudyMemberRepository;
@@ -48,6 +49,7 @@ public class MemberService {
     private final SubjectRepository subjectRepository;
     private final ExamRepository examRepository;
     private final NotificationRepository notificationRepository;
+    private final ReportRepository reportRepository;
 
     public MemberResponse me(Long memberId) {
         return MemberResponse.from(getMember(memberId));
@@ -103,6 +105,7 @@ public class MemberService {
         refreshTokenRepository.deleteAllByMemberId(memberId);
         passwordResetTokenRepository.deleteAllByMemberId(memberId);
         notificationRepository.deleteAllByMemberId(memberId);
+        reportRepository.deleteAllByReporterId(memberId);
         coachReportRepository.deleteAllByMemberId(memberId);
         studyLogRepository.deletePostureIssuesByMemberId(memberId);
         studyLogRepository.deleteAllByMemberId(memberId);

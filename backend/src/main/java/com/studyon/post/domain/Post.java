@@ -40,6 +40,10 @@ public class Post extends BaseTimeEntity {
     @Column(nullable = false, columnDefinition = "TEXT")
     private String content;
 
+    /** 신고 누적 또는 운영자 조치로 숨김 (작성자 본인만 볼 수 있음) */
+    @Column(nullable = false)
+    private boolean hidden;
+
     public Post(Study study, Member author, String title, String content) {
         this.study = study;
         this.author = author;
@@ -54,5 +58,9 @@ public class Post extends BaseTimeEntity {
 
     public boolean isAuthor(Long memberId) {
         return author.getId().equals(memberId);
+    }
+
+    public void changeHidden(boolean hidden) {
+        this.hidden = hidden;
     }
 }

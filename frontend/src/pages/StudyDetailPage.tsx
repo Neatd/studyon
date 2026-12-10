@@ -9,6 +9,7 @@ import { studyMembersQuery, studyPostsQuery, studyQuery } from '@/api/queries'
 import type { StudyDetail } from '@/api/types'
 import { Pagination } from '@/components/Pagination'
 import { StudyBoardPanel } from '@/features/board/StudyBoardPanel'
+import { ReportButton } from '@/features/report/ReportButton'
 import { Badge, Button, Card, EmptyState, LinkButton, PageLoader } from '@/components/ui'
 import { formatDate, formatDateTime } from '@/lib/format'
 import { useAuthStore } from '@/stores/auth'
@@ -90,6 +91,7 @@ function StudyHeader({ study }: { study: StudyDetail }) {
             {study.full ? '정원이 가득 찼어요' : '스터디 가입하기'}
           </Button>
         )}
+        {isLoggedIn && study.myRole !== 'LEADER' && <ReportButton targetType="STUDY" targetId={study.id} />}
         {study.myRole && <InviteButton studyId={study.id} isLeader={study.myRole === 'LEADER'} />}
         {study.myRole === 'MEMBER' && (
           <Button variant="ghost" onClick={onLeave} loading={leave.isPending}>

@@ -54,6 +54,8 @@ springdoc:
 
 app:
   zone: Asia/Seoul
+  admin:
+    emails: ${ADMIN_EMAILS:}   # 쉼표로 구분한 운영자 이메일
   mail:
     from: ${MAIL_FROM:StudyOn <no-reply@studyon.local>}
     base-url: ${APP_BASE_URL:http://localhost:5173}   # 메일 속 링크가 가리킬 프론트 주소

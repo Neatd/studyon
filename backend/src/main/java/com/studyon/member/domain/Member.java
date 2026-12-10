@@ -42,6 +42,9 @@ public class Member extends BaseTimeEntity {
     @Column(nullable = false, length = 100)
     private String password;
 
+    @Column(name = "last_login_at")
+    private LocalDateTime lastLoginAt;
+
     @Column(nullable = false, length = 30)
     private String nickname;
 
@@ -130,5 +133,9 @@ public class Member extends BaseTimeEntity {
         if (interests != null && !interests.isEmpty()) {
             this.interests.addAll(EnumSet.copyOf(interests));
         }
+    }
+
+    public void recordLogin(LocalDateTime at) {
+        this.lastLoginAt = at;
     }
 }

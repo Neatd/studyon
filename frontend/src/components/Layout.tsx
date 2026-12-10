@@ -1,7 +1,9 @@
 import { clsx } from 'clsx'
 import { Suspense, useState } from 'react'
 import { Link, Navigate, NavLink, Outlet, useLocation, useNavigate } from 'react-router'
+import { useQuery } from '@tanstack/react-query'
 import { useLogout } from '@/api/mutations'
+import { adminMeQuery } from '@/api/queries'
 import { NotificationBell } from '@/features/notification/NotificationBell'
 import { useAuthStore } from '@/stores/auth'
 import { Button, PageLoader } from './ui'
@@ -60,6 +62,7 @@ export function Layout() {
           <div className="ml-auto flex items-center gap-2">
             {member ? (
               <>
+                <AdminLink />
                 <NotificationBell />
                 <Link to="/my/profile" className="hidden text-sm font-medium text-slate-600 hover:text-slate-900 sm:block">
                   {member.nickname}님
@@ -123,5 +126,16 @@ export function Layout() {
         <p className="mt-2">© StudyOn · 카메라 영상은 서버로 전송되지 않아요</p>
       </footer>
     </div>
+  )
+}
+
+/** 운영자에게만 보이는 관리 메뉴 */
+function AdminLink() {
+  const { data: isAdmin } = useQuery(adminMeQuery)
+  if (!isAdmin) return null
+  return (
+    <Link to="/admin" className="rounded-lg px-2 py-1 text-xs font-semibold text-rose-600 hover:bg-rose-50">
+      운영
+    </Link>
   )
 }

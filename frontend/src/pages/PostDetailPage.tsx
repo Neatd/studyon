@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 import { Link, useNavigate, useParams } from 'react-router'
 import { toast } from 'sonner'
 import { getErrorMessage } from '@/api/client'
+import { ReportButton } from '@/features/report/ReportButton'
 import { useDeletePost } from '@/api/mutations'
 import { postQuery } from '@/api/queries'
 import { Button, Card, EmptyState, LinkButton, PageLoader } from '@/components/ui'
@@ -39,8 +40,10 @@ export default function PostDetailPage() {
           {post.updatedAt !== post.createdAt && ' (수정됨)'}
         </p>
         <div className="mt-6 whitespace-pre-wrap leading-relaxed text-slate-700">{post.content}</div>
+        <div className="mt-8 flex flex-wrap justify-end gap-2 border-t border-slate-100 pt-4">
+          {!post.editable && <ReportButton targetType="POST" targetId={post.id} />}
         {(post.editable || post.deletable) && (
-          <div className="mt-8 flex justify-end gap-2 border-t border-slate-100 pt-4">
+          <>
             {post.editable && (
               <LinkButton to={`/posts/${post.id}/edit`} variant="secondary" size="sm">
                 수정
@@ -51,8 +54,9 @@ export default function PostDetailPage() {
                 삭제
               </Button>
             )}
-          </div>
+          </>
         )}
+        </div>
       </Card>
     </div>
   )

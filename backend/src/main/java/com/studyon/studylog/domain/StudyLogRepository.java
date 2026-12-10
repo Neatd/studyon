@@ -1,5 +1,6 @@
 package com.studyon.studylog.domain;
 
+import com.studyon.admin.DailyLearningRow;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.EntityGraph;
@@ -9,6 +10,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import java.time.LocalDateTime;
+import java.util.Collection;
 import java.util.List;
 
 public interface StudyLogRepository extends JpaRepository<StudyLog, Long> {
@@ -90,7 +92,7 @@ public interface StudyLogRepository extends JpaRepository<StudyLog, Long> {
             where l.study.id in :studyIds and l.startedAt >= :from
             group by l.study.id
             """)
-    List<StudyActivityRow> sumByStudies(@Param("studyIds") java.util.Collection<Long> studyIds, @Param("from") LocalDateTime from);
+    List<StudyActivityRow> sumByStudies(@Param("studyIds") Collection<Long> studyIds, @Param("from") LocalDateTime from);
 
     /** 스터디 진행 현황: 멤버별 이번 주 / 오늘 집중 시간과 마지막 공부 시각 (한 번의 GROUP BY) */
     @Query("""
@@ -102,7 +104,19 @@ public interface StudyLogRepository extends JpaRepository<StudyLog, Long> {
             where l.member.id in :memberIds and l.startedAt >= :weekStart
             group by l.member.id
             """)
-    List<MemberWeekRow> sumWeekByMembers(@Param("memberIds") java.util.Collection<Long> memberIds,
+    List<MemberWeekRow> sumWeekByMembers(@Param("memberIds") Collection<Long> memberIds,
                                          @Param("weekStart") LocalDateTime weekStart,
                                          @Param("today") LocalDateTime today);
+
+    /** 운영 지표: 날짜별 공부한 사람 수·세션 수·집중 시간·평균 자세 점수 */
+    @Query("""
+            select cast(l.startedAt as LocalDate) as day,
+                   count(distinct l.member.id) as learners,
+                   count(l) as sessions,
+                   sum(l.focusSeconds) as focusSeconds,
+                   avg(l.postureScore) as postureScore
+            from StudyLog l where l.startedAt >= :from
+            group by cast(l.startedAt as LocalDate)
+            """)
+    List<DailyLearningRow> dailyLearning(@Param("from") LocalDateTime from);
 }

@@ -55,6 +55,10 @@ public class Study extends BaseTimeEntity {
     @JoinColumn(name = "leader_id", nullable = false)
     private Member leader;
 
+    /** 신고 누적 또는 운영자 조치로 숨김 (검색·추천·초대에서 제외) */
+    @Column(nullable = false)
+    private boolean hidden;
+
     /** 멤버 1인당 주간 목표(분). null 이면 목표 없음 */
     @Column(name = "weekly_goal_minutes")
     private Integer weeklyGoalMinutes;
@@ -110,5 +114,9 @@ public class Study extends BaseTimeEntity {
 
     public void changeWeeklyGoal(Integer minutes) {
         this.weeklyGoalMinutes = minutes;
+    }
+
+    public void changeHidden(boolean hidden) {
+        this.hidden = hidden;
     }
 }

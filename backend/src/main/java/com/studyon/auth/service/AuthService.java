@@ -96,6 +96,7 @@ public class AuthService {
 
     private IssuedTokens issueTokens(Member member) {
         LocalDateTime now = LocalDateTime.now(clock);
+        member.recordLogin(now); // 로그인·토큰 갱신 시각 → 주간 활성 사용자 지표
         String rawRefresh = newRandomToken();
         refreshTokenRepository.save(new RefreshToken(
                 member.getId(), hash(rawRefresh), now.plus(properties.jwt().refreshTokenTtl()), now));

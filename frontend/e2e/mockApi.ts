@@ -1,9 +1,16 @@
 import type { Page, Route } from '@playwright/test'
 
 /** 테스트용 가짜 백엔드. 로그인 전에는 refresh 가 401 이고, 로그인하면 토큰을 준다. */
-export async function mockApi(page: Page, options: { termsAgreed?: boolean } = {}) {
+export async function mockApi(page: Page, options: { termsAgreed?: boolean; admin?: boolean } = {}) {
   let loggedIn = false
   let joined = false
+  const openReports = [
+    {
+      id: 11, targetType: 'POST', targetId: 5, targetTitle: '[매일 알고리즘] 지금 가입하면 수익 보장', targetLink: '/posts/5',
+      targetHidden: true, targetDeleted: false, reason: 'SPAM', reasonLabel: '광고·도배', detail: '광고 링크가 있어요',
+      reporterNickname: '김코딩', openReportsOnTarget: 3, status: 'OPEN', createdAt: '2026-12-10T21:00:00',
+    },
+  ]
   const notifications = [
     { id: 2, type: 'NEW_POST', title: '[매일 알고리즘] 새 글: 오늘 범위', body: '김코딩님이 글을 올렸어요.', link: '/studies/7', read: false, createdAt: '2026-12-10T21:00:00' },
     { id: 1, type: 'GOAL_ACHIEVED', title: '오늘 목표 60분 달성! 🎉', body: null, link: '/', read: false, createdAt: '2026-12-10T20:00:00' },
@@ -171,6 +178,22 @@ export async function mockApi(page: Page, options: { termsAgreed?: boolean } = {
       return json(route, 201, studyOf('MEMBER'))
     }
     if (path.startsWith('/invites/')) return json(route, 404, { status: 404, code: 'INVALID_INVITE', detail: '초대 링크가 올바르지 않아요.' })
+    if (path === '/reports' && method === 'POST') return route.fulfill({ status: 201 })
+    if (path === '/admin/me') return json(route, 200, { admin: options.admin ?? false })
+    if (path === '/admin/stats') {
+      return json(route, 200, {
+        members: 1280, studies: 96, posts: 2210, studyLogs: 18452, openReports: openReports.length,
+        weeklyActiveMembers: 412, todayLearners: 133, avgFocusMinutesPerLearner7d: 94,
+        daily: days(14).map((date, i) => ({ date, signups: 10 + i, learners: 90 + i * 3, sessions: 200, focusSeconds: 500000, postureScore: 81 })),
+      })
+    }
+    if (path === '/admin/reports') {
+      return json(route, 200, { ...emptyPage, content: url.searchParams.get('status') === 'OPEN' ? openReports : [] })
+    }
+    if (path.startsWith('/admin/reports/') && method === 'POST') {
+      openReports.length = 0
+      return json(route, 200, { resolved: 3 })
+    }
     if (path === '/presence') return json(route, 200, { studyingNow: 3 })
     if (path === '/presence/heartbeat') return route.fulfill({ status: 204 })
     if (path === '/notifications/unread-count') return json(route, 200, { count: notifications.filter((n) => !n.read).length })

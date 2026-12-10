@@ -55,6 +55,11 @@ public enum ErrorCode {
     // 알림
     NOTIFICATION_NOT_FOUND(HttpStatus.NOT_FOUND, "알림을 찾을 수 없습니다."),
 
+    // 신고
+    ALREADY_REPORTED(HttpStatus.CONFLICT, "이미 신고했어요. 운영자가 확인하고 있어요."),
+    CANNOT_REPORT_OWN(HttpStatus.BAD_REQUEST, "내가 만든 글이나 스터디는 신고할 수 없어요."),
+    REPORT_NOT_FOUND(HttpStatus.NOT_FOUND, "신고를 찾을 수 없습니다."),
+
     // AI 코치
     COACH_DAILY_LIMIT(HttpStatus.TOO_MANY_REQUESTS, "오늘은 리포트를 더 만들 수 없어요. 내일 다시 시도해주세요."),
     COACH_NOT_ENOUGH_DATA(HttpStatus.BAD_REQUEST, "최근 7일 학습 기록이 있어야 리포트를 만들 수 있어요.");

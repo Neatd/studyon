@@ -257,3 +257,47 @@ export interface StudyBoard {
   studyingNow: number
   members: MemberProgress[]
 }
+
+// ── 신고 / 운영 ───────────────────────────────────────
+
+export type ReportTargetType = 'POST' | 'STUDY'
+export type ReportReason = 'SPAM' | 'ABUSE' | 'SEXUAL' | 'ILLEGAL' | 'OTHER'
+export type ReportStatus = 'OPEN' | 'HIDDEN' | 'DISMISSED'
+
+export interface AdminDailyStat {
+  date: string
+  signups: number
+  learners: number
+  sessions: number
+  focusSeconds: number
+  postureScore: number | null
+}
+
+export interface AdminStats {
+  members: number
+  studies: number
+  posts: number
+  studyLogs: number
+  openReports: number
+  weeklyActiveMembers: number
+  todayLearners: number
+  avgFocusMinutesPerLearner7d: number
+  daily: AdminDailyStat[]
+}
+
+export interface AdminReport {
+  id: number
+  targetType: ReportTargetType
+  targetId: number
+  targetTitle: string
+  targetLink: string | null
+  targetHidden: boolean
+  targetDeleted: boolean
+  reason: ReportReason
+  reasonLabel: string
+  detail: string | null
+  reporterNickname: string
+  openReportsOnTarget: number
+  status: ReportStatus
+  createdAt: string
+}

@@ -20,12 +20,14 @@ public interface StudyRepository extends JpaRepository<Study, Long> {
      */
     @Query(value = """
             select s from Study s join fetch s.leader
-            where (:category is null or s.category = :category)
+            where s.hidden = false
+              and (:category is null or s.category = :category)
               and (:keyword is null or lower(s.name) like lower(concat('%', :keyword, '%')))
             """,
             countQuery = """
             select count(s) from Study s
-            where (:category is null or s.category = :category)
+            where s.hidden = false
+              and (:category is null or s.category = :category)
               and (:keyword is null or lower(s.name) like lower(concat('%', :keyword, '%')))
             """)
     Page<Study> search(@Param("category") Category category,
@@ -39,11 +41,13 @@ public interface StudyRepository extends JpaRepository<Study, Long> {
             select s from Study s join fetch s.leader
             where s.id not in (select sm.study.id from StudyMember sm where sm.member.id = :memberId)
               and s.memberCount < s.maxMembers
+              and s.hidden = false
             """,
             countQuery = """
             select count(s) from Study s
             where s.id not in (select sm.study.id from StudyMember sm where sm.member.id = :memberId)
               and s.memberCount < s.maxMembers
+              and s.hidden = false
             """)
     Page<Study> findRecruiting(@Param("memberId") Long memberId, Pageable pageable);
 
@@ -78,6 +82,7 @@ public interface StudyRepository extends JpaRepository<Study, Long> {
             select s from Study s join fetch s.leader
             where s.id not in (select sm.study.id from StudyMember sm where sm.member.id = :memberId)
               and s.memberCount < s.maxMembers
+              and s.hidden = false
             order by s.createdAt desc
             """)
     List<Study> findJoinableCandidates(@Param("memberId") Long memberId, Pageable pageable);

@@ -86,6 +86,9 @@ public class StudyService {
                 : studyMemberRepository.findByStudyIdAndMemberId(studyId, memberIdOrNull)
                 .map(StudyMember::getRole)
                 .orElse(null);
+        if (study.isHidden() && myRole == null) {
+            throw new BusinessException(ErrorCode.STUDY_NOT_FOUND); // 숨긴 스터디는 기존 멤버만 볼 수 있다
+        }
         return StudyDetail.of(study, myRole);
     }
 
@@ -123,6 +126,7 @@ public class StudyService {
     @Transactional
     public StudyDetail join(Long studyId, Long memberId) {
         Study study = studyRepository.findByIdForUpdate(studyId)
+                .filter(s -> !s.isHidden())
                 .orElseThrow(() -> new BusinessException(ErrorCode.STUDY_NOT_FOUND));
         if (studyMemberRepository.existsByStudyIdAndMemberId(studyId, memberId)) {
             throw new BusinessException(ErrorCode.ALREADY_JOINED);
@@ -185,6 +189,7 @@ public class StudyService {
 
     private Study studyByInvite(String code) {
         return studyRepository.findByInviteCode(InviteCodes.normalize(code))
+                .filter(study -> !study.isHidden())
                 .orElseThrow(() -> new BusinessException(ErrorCode.INVALID_INVITE));
     }
 

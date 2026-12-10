@@ -12,8 +12,11 @@ import java.util.Optional;
 
 public interface PostRepository extends JpaRepository<Post, Long> {
 
+    /** 숨긴 글은 목록에서 빼되, 작성자 본인에게는 보여준다 */
     @EntityGraph(attributePaths = "author")
-    Page<Post> findByStudyId(Long studyId, Pageable pageable);
+    @Query(value = "select p from Post p where p.study.id = :studyId and (p.hidden = false or p.author.id = :viewerId)",
+            countQuery = "select count(p) from Post p where p.study.id = :studyId and (p.hidden = false or p.author.id = :viewerId)")
+    Page<Post> findVisibleByStudyId(@Param("studyId") Long studyId, @Param("viewerId") Long viewerId, Pageable pageable);
 
     @EntityGraph(attributePaths = {"author", "study"})
     Optional<Post> findWithAuthorById(Long id);
@@ -24,10 +27,12 @@ public interface PostRepository extends JpaRepository<Post, Long> {
     @Query(value = """
             select p from Post p join fetch p.author join fetch p.study
             where p.study.id in (select sm.study.id from StudyMember sm where sm.member.id = :memberId)
+              and p.hidden = false
             """,
             countQuery = """
             select count(p) from Post p
             where p.study.id in (select sm.study.id from StudyMember sm where sm.member.id = :memberId)
+              and p.hidden = false
             """)
     Page<Post> findFeed(@Param("memberId") Long memberId, Pageable pageable);
 

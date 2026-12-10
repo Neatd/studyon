@@ -36,7 +36,7 @@ public class PostService {
 
     public PageResponse<PostSummary> list(Long studyId, Long memberId, Pageable pageable) {
         studyAccess.requireMember(studyId, memberId);
-        return PageResponse.of(postRepository.findByStudyId(studyId, pageable), PostSummary::from);
+        return PageResponse.of(postRepository.findVisibleByStudyId(studyId, memberId, pageable), PostSummary::from);
     }
 
     public PageResponse<FeedItem> feed(Long memberId, Pageable pageable) {
@@ -60,6 +60,9 @@ public class PostService {
         Post post = findPost(postId);
         StudyMember membership = studyAccess.requireMember(post.getStudy().getId(), memberId);
         boolean author = post.isAuthor(memberId);
+        if (post.isHidden() && !author) {
+            throw new BusinessException(ErrorCode.POST_NOT_FOUND); // 숨긴 글은 작성자만 볼 수 있다
+        }
         return PostDetail.of(post, author, author || membership.isLeader());
     }
 

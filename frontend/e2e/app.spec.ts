@@ -176,3 +176,36 @@ test('알림 종에 안 읽은 개수가 보이고, 알림을 누르면 그 화�
   await page.getByRole('button', { name: '모두 읽음' }).click()
   await expect(page.getByRole('button', { name: '알림', exact: true })).toBeVisible()
 })
+
+async function loginAs(page: import('@playwright/test').Page) {
+  await page.goto('/login')
+  await page.getByLabel('이메일').fill('tester@studyon.dev')
+  await page.getByLabel('비밀번호').fill('password1234')
+  await page.getByRole('button', { name: '로그인' }).last().click()
+  await expect(page.getByRole('heading', { name: /안녕하세요/ })).toBeVisible()
+}
+
+test('운영자는 지표를 보고 신고를 숨김 처리한다', async ({ page }) => {
+  await mockApi(page, { admin: true })
+  await loginAs(page)
+  await page.getByRole('link', { name: '운영', exact: true }).click()
+
+  await expect(page.getByText('1,280')).toBeVisible()
+  await expect(page.getByText('94분/일')).toBeVisible()
+  await expect(page.getByText('누적 3건')).toBeVisible()
+  await page.getByRole('button', { name: '숨기기' }).click()
+  await expect(page.getByText('숨김 처리했어요 (신고 3건).')).toBeVisible()
+  await expect(page.getByText('신고가 없어요')).toBeVisible()
+})
+
+test('일반 회원에게는 운영 메뉴가 없고, 스터디를 신고할 수 있다', async ({ page }) => {
+  await mockApi(page)
+  await loginAs(page)
+  await expect(page.getByRole('link', { name: '운영', exact: true })).toHaveCount(0)
+
+  await page.goto('/studies/7')
+  await page.getByRole('button', { name: '신고', exact: true }).click()
+  await page.getByLabel('신고 사유').selectOption('ABUSE')
+  await page.getByRole('button', { name: '신고하기' }).click()
+  await expect(page.getByText('신고했어요. 운영자가 확인할게요.')).toBeVisible()
+})

@@ -18,8 +18,13 @@ public record AppProperties(
         Coach coach,
         OAuth oauth,
         RateLimit rateLimit,
-        Mail mail
+        Mail mail,
+        Admin admin
 ) {
+
+    /** 운영자 이메일 목록 (ADMIN_EMAILS=a@x.com,b@y.com). 이 이메일로 가입한 회원만 /admin 에 들어갈 수 있다 */
+    public record Admin(List<String> emails) {
+    }
 
     /**
      * 메일 발송. baseUrl 은 메일 속 링크의 주소 (도메인을 바꾸면 APP_BASE_URL 만 바꾸면 된다)
