@@ -13,4 +13,10 @@ LIVEKIT_API_SECRET= # openssl rand -hex 32
 # (선택) AI 학습 코치: Google AI Studio 에서 발급한 Gemini API 키 (소리옷과 같은 키 사용 가능)
 GEMINI_API_KEY=
 
+# (선택) 소셜 로그인 — 발급 방법은 docs/SOCIAL_LOGIN.md
+GOOGLE_CLIENT_ID=
+GOOGLE_CLIENT_SECRET=
+KAKAO_CLIENT_ID=
+KAKAO_CLIENT_SECRET=
+
 # BACKEND_IMAGE / FRONTEND_IMAGE 는 배포 워크플로가 자동으로 채웁니다.

@@ -10,7 +10,7 @@
 
 | 기능 | 설명 |
 | --- | --- |
-| 🔐 회원 / 인증 | JWT Access Token + HttpOnly 쿠키 Refresh Token (Rotation) |
+| 🔐 회원 / 인증 | JWT Access Token + HttpOnly 쿠키 Refresh Token (Rotation), Google·Kakao 소셜 로그인 ([설정](docs/SOCIAL_LOGIN.md)) |
 | 📚 스터디 | 개설 · 검색(카테고리/키워드) · 가입/탈퇴 · 정원 관리 · 스터디장 권한 |
 | 📝 게시판 | 스터디 멤버 전용 게시판, 작성자 수정 / 작성자·스터디장 삭제, 홈 피드 |
 | 🎥 화상 스터디 | LiveKit(WebRTC) 화상방, 스터디 멤버만 입장 토큰 발급 |

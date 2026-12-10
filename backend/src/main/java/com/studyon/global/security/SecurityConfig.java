@@ -1,6 +1,8 @@
 package com.studyon.global.security;
 
+import com.studyon.auth.oauth.OAuthLoginHandlers;
 import com.studyon.global.config.AppProperties;
+import org.springframework.beans.factory.ObjectProvider;
 import com.studyon.global.error.ErrorCode;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -10,6 +12,7 @@ import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.crypto.factory.PasswordEncoderFactories;
+import org.springframework.security.oauth2.client.registration.ClientRegistrationRepository;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.AuthenticationEntryPoint;
 import org.springframework.security.web.SecurityFilterChain;
@@ -24,10 +27,21 @@ import java.util.List;
 public class SecurityConfig {
 
     @Bean
-    public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
+    public SecurityFilterChain securityFilterChain(HttpSecurity http,
+                                                   ObjectProvider<ClientRegistrationRepository> clientRegistrations,
+                                                   OAuthLoginHandlers oauthHandlers) throws Exception {
+        // 소셜 로그인 키가 설정된 경우에만 OAuth2 로그인 활성화
+        // 주소를 /api 아래로 둬서 nginx 의 /api 프록시를 그대로 탄다
+        if (clientRegistrations.getIfAvailable() != null) {
+            http.oauth2Login(o -> o
+                    .authorizationEndpoint(a -> a.baseUri("/api/oauth2/authorization"))
+                    .redirectionEndpoint(r -> r.baseUri("/api/login/oauth2/code/*"))
+                    .successHandler(oauthHandlers)
+                    .failureHandler(oauthHandlers));
+        }
         http
                 // Access Token 은 Authorization 헤더로만 받으므로 CSRF 공격 대상이 아님.
-                // Refresh Token 쿠키는 SameSite=Strict + Path=/api/auth 로 제한해서 보호한다.
+                // Refresh Token 쿠키는 SameSite=Lax + Path=/api/auth 로 제한해서 보호한다 (다른 사이트의 POST 에는 전송되지 않음).
                 .csrf(AbstractHttpConfigurer::disable)
                 .cors(Customizer.withDefaults())
                 .httpBasic(AbstractHttpConfigurer::disable)
@@ -35,7 +49,7 @@ public class SecurityConfig {
                 .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth
                         // 인증/문서/헬스체크
-                        .requestMatchers("/api/auth/**").permitAll()
+                        .requestMatchers("/api/auth/**", "/api/oauth2/**", "/api/login/oauth2/**").permitAll()
                         .requestMatchers("/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html").permitAll()
                         .requestMatchers("/actuator/health/**").permitAll()
                         // 로그인한 사람 기준으로 보여주는 목록은 인증 필요 (아래 GET 공개 규칙보다 먼저 선언)

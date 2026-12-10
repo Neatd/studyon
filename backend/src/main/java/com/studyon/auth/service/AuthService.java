@@ -87,6 +87,13 @@ public class AuthService {
                 .ifPresent(refreshTokenRepository::delete);
     }
 
+    /** 소셜 로그인 성공 시: 이미 확인된 회원에게 토큰 발급 */
+    public IssuedTokens issueFor(Long memberId) {
+        Member member = memberRepository.findById(memberId)
+                .orElseThrow(() -> new BusinessException(ErrorCode.MEMBER_NOT_FOUND));
+        return issueTokens(member);
+    }
+
     private IssuedTokens issueTokens(Member member) {
         LocalDateTime now = LocalDateTime.now(clock);
         String rawRefresh = newRandomToken();

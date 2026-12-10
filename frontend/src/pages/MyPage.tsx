@@ -31,9 +31,18 @@ export default function MyPage() {
 
   return (
     <div className="mx-auto max-w-2xl space-y-6">
-      <PageHeader title="내 정보" description={me.email} />
+      <PageHeader title="내 정보" description={me.email.endsWith('@social.studyon') ? undefined : me.email} />
       <ProfileForm nickname={me.nickname} interests={me.interests} />
-      <PasswordForm />
+      {me.provider === 'LOCAL' ? (
+        <PasswordForm />
+      ) : (
+        <Card>
+          <h2 className="font-bold">로그인 방식</h2>
+          <p className="mt-1 text-sm text-slate-500">
+            {me.provider === 'GOOGLE' ? 'Google' : '카카오'} 계정으로 로그인하고 있어요. 비밀번호는 해당 서비스에서 관리돼요.
+          </p>
+        </Card>
+      )}
       <WithdrawSection />
     </div>
   )

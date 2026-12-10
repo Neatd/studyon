@@ -26,6 +26,7 @@ import type {
 
 export const keys = {
   categories: ['categories'] as const,
+  providers: ['auth', 'providers'] as const,
   me: ['members', 'me'] as const,
   studies: ['studies'] as const,
   studySearch: (p: object) => ['studies', 'search', p] as const,
@@ -46,6 +47,13 @@ export const keys = {
 export const categoriesQuery = queryOptions({
   queryKey: keys.categories,
   queryFn: async () => (await api.get<Category[]>('/categories')).data,
+  staleTime: Infinity,
+})
+
+/** 서버에 키가 설정된 소셜 로그인 공급자 */
+export const providersQuery = queryOptions({
+  queryKey: keys.providers,
+  queryFn: async () => (await api.get<string[]>('/auth/providers')).data,
   staleTime: Infinity,
 })
 

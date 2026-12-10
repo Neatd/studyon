@@ -44,6 +44,14 @@ public class Member extends BaseTimeEntity {
     @Column(nullable = false, length = 30)
     private String nickname;
 
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 20)
+    private AuthProvider provider = AuthProvider.LOCAL;
+
+    /** 소셜 로그인 공급자의 사용자 id (Google sub, Kakao id). LOCAL 이면 null */
+    @Column(name = "provider_id", length = 100)
+    private String providerId;
+
     /** 하루 목표 집중 시간(분) */
     @Column(name = "daily_goal_minutes", nullable = false)
     private int dailyGoalMinutes = DEFAULT_DAILY_GOAL_MINUTES;
@@ -59,6 +67,24 @@ public class Member extends BaseTimeEntity {
         this.password = encodedPassword;
         this.nickname = nickname;
         changeInterests(interests);
+    }
+
+    /** 소셜 로그인으로 가입. 비밀번호는 사용할 수 없는 랜덤 값(해시)을 넣는다 */
+    public static Member social(AuthProvider provider, String providerId, String email, String unusablePassword, String nickname) {
+        Member member = new Member(email, unusablePassword, nickname, Set.of());
+        member.provider = provider;
+        member.providerId = providerId;
+        return member;
+    }
+
+    /** 같은 이메일로 가입된 기존 계정에 소셜 로그인을 연결 */
+    public void linkSocial(AuthProvider provider, String providerId) {
+        this.provider = provider;
+        this.providerId = providerId;
+    }
+
+    public boolean isSocial() {
+        return provider != AuthProvider.LOCAL;
     }
 
     public void changeProfile(String nickname, Set<Category> interests) {

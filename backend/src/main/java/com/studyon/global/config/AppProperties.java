@@ -15,7 +15,8 @@ public record AppProperties(
         Jwt jwt,
         Cors cors,
         LiveKit livekit,
-        Coach coach
+        Coach coach,
+        OAuth oauth
 ) {
 
     public record Jwt(
@@ -40,6 +41,18 @@ public record AppProperties(
     ) {
         public boolean aiEnabled() {
             return geminiApiKey != null && !geminiApiKey.isBlank();
+        }
+    }
+
+    /**
+     * 소셜 로그인. client-id 가 비어 있는 공급자는 비활성화된다 (둘 다 비면 소셜 로그인 버튼이 안 보임)
+     * Kakao 는 보안을 위해 Client Secret 을 켜고 함께 설정해야 활성화된다.
+     */
+    public record OAuth(Client google, Client kakao, String successRedirect, String failureRedirect) {
+        public record Client(String clientId, String clientSecret) {
+            public boolean configured() {
+                return clientId != null && !clientId.isBlank() && clientSecret != null && !clientSecret.isBlank();
+            }
         }
     }
 

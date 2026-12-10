@@ -45,6 +45,10 @@ services:
       LIVEKIT_API_SECRET: ${LIVEKIT_API_SECRET:?set LIVEKIT_API_SECRET in .env}
       GEMINI_API_KEY: ${GEMINI_API_KEY:-}             # AI 코치 (비어 있으면 규칙 기반 리포트)
       GEMINI_MODEL: ${GEMINI_MODEL:-gemini-3.7-flash}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}           # 소셜 로그인 (비어 있으면 버튼이 안 보임)
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
+      KAKAO_CLIENT_ID: ${KAKAO_CLIENT_ID:-}
+      KAKAO_CLIENT_SECRET: ${KAKAO_CLIENT_SECRET:-}
       DEMO_DATA: ${DEMO_DATA:-true}                # 면접관용 데모 계정 (끄려면 .env 에 DEMO_DATA=false)
     mem_limit: 700m # JVM heap = 75% of this (Dockerfile JAVA_TOOL_OPTIONS)
     expose:

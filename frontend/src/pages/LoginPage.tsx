@@ -1,9 +1,12 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useForm } from 'react-hook-form'
-import { Link, useLocation, useNavigate } from 'react-router'
+import { useEffect } from 'react'
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router'
+import { toast } from 'sonner'
 import { z } from 'zod'
 import { getErrorMessage } from '@/api/client'
 import { useLogin } from '@/api/mutations'
+import { SocialLoginButtons } from '@/components/SocialLoginButtons'
 import { Button, Card, Field, Input } from '@/components/ui'
 
 const schema = z.object({
@@ -17,6 +20,10 @@ export default function LoginPage() {
   const location = useLocation()
   const from = (location.state as { from?: string } | null)?.from ?? '/'
   const login = useLogin()
+  const [params] = useSearchParams()
+  useEffect(() => {
+    if (params.get('error') === 'oauth') toast.error('소셜 로그인에 실패했어요. 다시 시도해주세요.', { id: 'oauth-error' })
+  }, [params])
   const {
     register,
     handleSubmit,
@@ -42,6 +49,9 @@ export default function LoginPage() {
             로그인
           </Button>
         </form>
+        <div className="mt-4">
+          <SocialLoginButtons />
+        </div>
         <p className="mt-4 rounded-lg bg-slate-50 px-3 py-2 text-xs text-slate-500">
           데모 계정: demo@studyon.dev / password1234
         </p>

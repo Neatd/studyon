@@ -1,5 +1,6 @@
 package com.studyon.member.dto;
 
+import com.studyon.member.domain.AuthProvider;
 import com.studyon.member.domain.Category;
 import com.studyon.member.domain.Member;
 import jakarta.validation.constraints.Max;
@@ -24,11 +25,12 @@ public final class MemberDtos {
             String email,
             String nickname,
             Set<Category> interests,
-            int dailyGoalMinutes
+            int dailyGoalMinutes,
+            AuthProvider provider
     ) {
         public static MemberResponse from(Member member) {
             return new MemberResponse(member.getId(), member.getEmail(), member.getNickname(),
-                    Set.copyOf(member.getInterests()), member.getDailyGoalMinutes());
+                    Set.copyOf(member.getInterests()), member.getDailyGoalMinutes(), member.getProvider());
         }
     }
 

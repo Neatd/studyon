@@ -32,6 +32,7 @@ dependencies {
     // Security: Spring Security 의 Resource Server(JWT) 지원을 사용 (별도 JWT 라이브러리 없이 Nimbus 로 발급/검증)
     implementation("org.springframework.boot:spring-boot-starter-security")
     implementation("org.springframework.boot:spring-boot-starter-security-oauth2-resource-server")
+    implementation("org.springframework.boot:spring-boot-starter-security-oauth2-client") // 소셜 로그인 (Google, Kakao)
 
     // Persistence
     implementation("org.springframework.boot:spring-boot-starter-data-jpa")

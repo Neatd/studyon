@@ -11,6 +11,7 @@ import StudyDetailPage from './pages/StudyDetailPage'
 // 무거운 화면(화상/자세 인식/폼)은 코드 스플리팅으로 필요할 때만 로드
 const LoginPage = lazy(() => import('./pages/LoginPage'))
 const SignupPage = lazy(() => import('./pages/SignupPage'))
+const OAuthCallbackPage = lazy(() => import('./pages/OAuthCallbackPage'))
 const StudyFormPage = lazy(() => import('./pages/StudyFormPage'))
 const PostFormPage = lazy(() => import('./pages/PostFormPage'))
 const PostDetailPage = lazy(() => import('./pages/PostDetailPage'))
@@ -39,6 +40,7 @@ export const router = createBrowserRouter([
       { path: '/', element: <HomePage /> },
       { path: '/login', element: <LoginPage /> },
       { path: '/signup', element: <SignupPage /> },
+      { path: '/oauth/callback', element: <OAuthCallbackPage /> },
       { path: '/studies', element: <StudiesPage /> },
       { path: '/studies/:studyId', element: <StudyDetailPage /> },
       { path: '/ranking', element: <RankingPage /> },

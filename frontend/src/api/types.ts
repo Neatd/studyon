@@ -38,6 +38,7 @@ export interface Member {
   nickname: string
   interests: CategoryCode[]
   dailyGoalMinutes: number
+  provider: 'LOCAL' | 'GOOGLE' | 'KAKAO'
 }
 
 export interface TokenResponse {

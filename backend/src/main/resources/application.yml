@@ -59,3 +59,12 @@ app:
     base-url: https://generativelanguage.googleapis.com/v1beta
     timeout: 20s
     daily-limit-per-member: ${COACH_DAILY_LIMIT:3}
+  oauth:
+    google:
+      client-id: ${GOOGLE_CLIENT_ID:}
+      client-secret: ${GOOGLE_CLIENT_SECRET:}
+    kakao:
+      client-id: ${KAKAO_CLIENT_ID:}         # 카카오 REST API 키
+      client-secret: ${KAKAO_CLIENT_SECRET:}
+    success-redirect: /oauth/callback        # 프론트 경로 (같은 도메인)
+    failure-redirect: /login?error=oauth

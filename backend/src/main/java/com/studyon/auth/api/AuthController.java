@@ -5,7 +5,7 @@ import com.studyon.auth.dto.AuthDtos.LoginRequest;
 import com.studyon.auth.dto.AuthDtos.SignupRequest;
 import com.studyon.auth.dto.AuthDtos.TokenResponse;
 import com.studyon.auth.service.AuthService;
-import com.studyon.global.config.AppProperties;
+import com.studyon.auth.oauth.SocialLoginProviders;
 import com.studyon.member.dto.MemberDtos.MemberResponse;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -13,16 +13,16 @@ import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
-import org.springframework.http.ResponseCookie;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.CookieValue;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
-import java.time.Duration;
+import java.util.List;
 
 @Tag(name = "Auth", description = "회원가입 / 로그인 / 토큰 갱신")
 @RestController
@@ -30,11 +30,17 @@ import java.time.Duration;
 @RequiredArgsConstructor
 public class AuthController {
 
-    static final String REFRESH_COOKIE = "refresh_token";
-    private static final String COOKIE_PATH = "/api/auth";
+    private static final String REFRESH_COOKIE = RefreshTokenCookie.NAME;
 
     private final AuthService authService;
-    private final AppProperties properties;
+    private final RefreshTokenCookie refreshTokenCookie;
+    private final SocialLoginProviders socialLoginProviders;
+
+    @Operation(summary = "사용 가능한 소셜 로그인 목록", description = "서버에 키가 설정된 공급자만 반환 (예: [\"google\", \"kakao\"])")
+    @GetMapping("/providers")
+    public List<String> providers() {
+        return socialLoginProviders.enabled();
+    }
 
     @Operation(summary = "회원가입")
     @PostMapping("/signup")
@@ -60,24 +66,13 @@ public class AuthController {
     public ResponseEntity<Void> logout(@CookieValue(name = REFRESH_COOKIE, required = false) String refreshToken) {
         authService.logout(refreshToken);
         return ResponseEntity.noContent()
-                .header(HttpHeaders.SET_COOKIE, refreshCookie("", Duration.ZERO).toString())
+                .header(HttpHeaders.SET_COOKIE, refreshTokenCookie.expire().toString())
                 .build();
     }
 
     private ResponseEntity<TokenResponse> withRefreshCookie(IssuedTokens tokens) {
-        ResponseCookie cookie = refreshCookie(tokens.refreshToken(), properties.jwt().refreshTokenTtl());
         return ResponseEntity.ok()
-                .header(HttpHeaders.SET_COOKIE, cookie.toString())
+                .header(HttpHeaders.SET_COOKIE, refreshTokenCookie.create(tokens.refreshToken()).toString())
                 .body(tokens.body());
-    }
-
-    private ResponseCookie refreshCookie(String value, Duration maxAge) {
-        return ResponseCookie.from(REFRESH_COOKIE, value)
-                .httpOnly(true)                              // JS 에서 읽을 수 없음 (XSS 로 탈취 불가)
-                .secure(properties.jwt().secureCookie())     // 운영(HTTPS)에서는 true
-                .sameSite("Strict")                          // 다른 사이트에서 오는 요청에는 쿠키를 붙이지 않음 (CSRF 방지)
-                .path(COOKIE_PATH)                           // /api/auth/** 요청에만 전송
-                .maxAge(maxAge)
-                .build();
     }
 }
