@@ -3,6 +3,7 @@ import { Link } from 'react-router'
 import { feedQuery, logSummaryQuery, myStudiesQuery, recruitingQuery } from '@/api/queries'
 import type { StudyLogSummary } from '@/api/types'
 import { StudyCard } from '@/components/StudyCard'
+import { CoachCard } from '@/features/coach/CoachCard'
 import { GoalCard } from '@/features/goal/GoalCard'
 import { PostureReport } from '@/features/posture/PostureReport'
 import { Card, EmptyState, LinkButton, PageLoader } from '@/components/ui'
@@ -89,6 +90,9 @@ function Dashboard() {
             <PostureReport summary={summary.data} />
           </div>
         )}
+        <div className="mt-4">
+          <CoachCard />
+        </div>
       </section>
 
       <section>

@@ -106,6 +106,13 @@ GitHub `studyon` 저장소 → **Settings → Secrets and variables → Actions 
 
 > 운영 서버에도 데모 계정(demo@studyon.dev / password1234)과 스터디, 학습 기록이 자동으로 만들어집니다. 끄려면 서버 `.env` 에 `DEMO_DATA=false` 를 추가하세요.
 
+### (선택) AI 학습 코치 켜기
+서버 `.env` 에 Gemini 키를 추가하고 백엔드를 다시 띄우면 코치 리포트가 Gemini 로 생성됩니다. 키가 없으면 규칙 기반 분석으로 동작합니다.
+```sh
+echo "GEMINI_API_KEY=여기에_키" >> /opt/studyon/.env
+cd /opt/studyon && docker compose -f docker-compose.prod.yml up -d backend
+```
+
 ## 5. 백업 켜기 (한 번만)
 ```sh
 (crontab -l 2>/dev/null; echo "30 4 * * * /opt/studyon/backup.sh >> /opt/studyon/backups/cron.log 2>&1") | crontab -

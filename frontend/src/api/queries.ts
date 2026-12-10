@@ -3,6 +3,7 @@ import { api } from './client'
 import type {
   Category,
   CategoryCode,
+  CoachReport,
   FeedItem,
   GoalStatus,
   Member,
@@ -37,6 +38,7 @@ export const keys = {
   feed: ['posts', 'feed'] as const,
   logSummary: ['study-logs', 'summary'] as const,
   goalStatus: ['study-logs', 'goal-status'] as const,
+  coachLatest: ['coach', 'latest'] as const,
   myLogs: (page: number) => ['study-logs', 'me', page] as const,
   ranking: (type: 'members' | 'studies', period: RankingPeriod) => ['rankings', type, period] as const,
 }
@@ -109,6 +111,15 @@ export const logSummaryQuery = queryOptions({
 export const goalStatusQuery = queryOptions({
   queryKey: keys.goalStatus,
   queryFn: async () => (await api.get<GoalStatus>('/study-logs/me/goal-status')).data,
+})
+
+/** 리포트가 없으면 서버가 204 를 돌려주므로 null */
+export const coachLatestQuery = queryOptions({
+  queryKey: keys.coachLatest,
+  queryFn: async () => {
+    const res = await api.get<CoachReport | ''>('/coach/reports/latest')
+    return res.status === 204 || !res.data ? null : res.data
+  },
 })
 
 export const myLogsQuery = (page = 0) =>

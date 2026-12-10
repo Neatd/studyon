@@ -158,3 +158,18 @@ export interface GoalStatus {
   /** 최근 12주(84일), 오래된 날부터. level 0~4 = 목표 대비 학습량 */
   heatmap: { date: string; focusSeconds: number; level: 0 | 1 | 2 | 3 | 4 }[]
 }
+
+export interface CoachReport {
+  id: number
+  /** AI: Gemini 가 생성 / RULE: 규칙 기반 (키 없음 또는 AI 응답 실패) */
+  source: 'AI' | 'RULE'
+  model: string | null
+  createdAt: string
+  headline: string
+  summary: string
+  strengths: string[]
+  improvements: string[]
+  postureTips: string[]
+  nextWeekPlan: string[]
+  remainingToday: number
+}

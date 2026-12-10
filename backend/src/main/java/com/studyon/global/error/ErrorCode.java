@@ -38,7 +38,11 @@ public enum ErrorCode {
     NOT_POST_AUTHOR(HttpStatus.FORBIDDEN, "작성자만 수정할 수 있습니다."),
 
     // 학습 기록
-    INVALID_STUDY_LOG(HttpStatus.BAD_REQUEST, "학습 기록 시간이 올바르지 않습니다.");
+    INVALID_STUDY_LOG(HttpStatus.BAD_REQUEST, "학습 기록 시간이 올바르지 않습니다."),
+
+    // AI 코치
+    COACH_DAILY_LIMIT(HttpStatus.TOO_MANY_REQUESTS, "오늘은 리포트를 더 만들 수 없어요. 내일 다시 시도해주세요."),
+    COACH_NOT_ENOUGH_DATA(HttpStatus.BAD_REQUEST, "최근 7일 학습 기록이 있어야 리포트를 만들 수 있어요.");
 
     private final HttpStatus status;
     private final String message;

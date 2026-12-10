@@ -4,6 +4,7 @@ import { api } from './client'
 import { keys } from './queries'
 import type {
   CategoryCode,
+  CoachReport,
   Member,
   PostDetail,
   PostureIssueCode,
@@ -209,6 +210,14 @@ export function useRecordStudyLog() {
         queryClient.invalidateQueries({ queryKey: ['study-logs'] }),
         queryClient.invalidateQueries({ queryKey: ['rankings'] }),
       ]),
+  })
+}
+
+export function useGenerateCoachReport() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async () => (await api.post<CoachReport>('/coach/reports')).data,
+    onSuccess: (report) => queryClient.setQueryData(keys.coachLatest, report),
   })
 }
 

@@ -14,7 +14,8 @@ public record AppProperties(
         String zone,
         Jwt jwt,
         Cors cors,
-        LiveKit livekit
+        LiveKit livekit,
+        Coach coach
 ) {
 
     public record Jwt(
@@ -27,6 +28,19 @@ public record AppProperties(
     }
 
     public record Cors(List<String> allowedOrigins) {
+    }
+
+    /** AI 학습 코치 (Gemini). apiKey 가 비어 있으면 규칙 기반 리포트로 동작한다 */
+    public record Coach(
+            String geminiApiKey,
+            String model,
+            String baseUrl,
+            Duration timeout,
+            int dailyLimitPerMember
+    ) {
+        public boolean aiEnabled() {
+            return geminiApiKey != null && !geminiApiKey.isBlank();
+        }
     }
 
     public record LiveKit(

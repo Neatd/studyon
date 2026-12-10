@@ -1,6 +1,7 @@
 package com.studyon.member.service;
 
 import com.studyon.auth.domain.RefreshTokenRepository;
+import com.studyon.coach.domain.CoachReportRepository;
 import com.studyon.global.error.BusinessException;
 import com.studyon.global.error.ErrorCode;
 import com.studyon.member.domain.Member;
@@ -28,6 +29,7 @@ public class MemberService {
 
     private final MemberRepository memberRepository;
     private final RefreshTokenRepository refreshTokenRepository;
+    private final CoachReportRepository coachReportRepository;
     private final StudyRepository studyRepository;
     private final StudyMemberRepository studyMemberRepository;
     private final PostRepository postRepository;
@@ -78,6 +80,7 @@ public class MemberService {
         List<Long> ledStudyIds = ledStudies.stream().map(Study::getId).toList();
 
         refreshTokenRepository.deleteAllByMemberId(memberId);
+        coachReportRepository.deleteAllByMemberId(memberId);
         studyLogRepository.deletePostureIssuesByMemberId(memberId);
         studyLogRepository.deleteAllByMemberId(memberId);
         postRepository.deleteAllByAuthorId(memberId);

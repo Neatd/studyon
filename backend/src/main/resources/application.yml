@@ -52,3 +52,10 @@ app:
     api-key: ${LIVEKIT_API_KEY:devkey}
     api-secret: ${LIVEKIT_API_SECRET:local-livekit-secret-change-me-0123456789}
     token-ttl: 2h
+  coach:
+    # Google AI Studio 에서 발급한 키 (없으면 규칙 기반 리포트)
+    gemini-api-key: ${GEMINI_API_KEY:}
+    model: ${GEMINI_MODEL:gemini-3.7-flash}
+    base-url: https://generativelanguage.googleapis.com/v1beta
+    timeout: 20s
+    daily-limit-per-member: ${COACH_DAILY_LIMIT:3}
