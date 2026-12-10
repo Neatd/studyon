@@ -28,6 +28,11 @@ spring:
       mail.smtp.connectiontimeout: 5000
       mail.smtp.timeout: 5000
       mail.smtp.writetimeout: 5000
+  cache:
+    type: caffeine
+    cache-names: rankings
+    caffeine:
+      spec: maximumSize=500,expireAfterWrite=60s   # 랭킹은 1분 늦게 반영돼도 괜찮다
   mvc:
     problemdetails:
       enabled: true # 프레임워크 예외도 RFC 9457 ProblemDetail 형식으로 응답

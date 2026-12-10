@@ -27,6 +27,8 @@ dependencies {
     // Web / Validation
     implementation("org.springframework.boot:spring-boot-starter-webmvc")
     implementation("org.springframework.boot:spring-boot-starter-validation")
+    implementation("org.springframework.boot:spring-boot-starter-cache")
+    implementation("com.github.ben-manes.caffeine:caffeine") // 랭킹 등 자주 읽는 집계 결과를 메모리에 60초 캐시
     implementation("org.springframework.boot:spring-boot-starter-mail") // 비밀번호 재설정 메일 (SMTP 미설정 시 로그로 대체)
     implementation("org.springframework.boot:spring-boot-starter-actuator")
     implementation("io.micrometer:micrometer-registry-prometheus") // /actuator/prometheus (서버 내부에서만 접근)
@@ -60,4 +62,19 @@ dependencies {
 
 tasks.withType<Test> {
     useJUnitPlatform()
+}
+
+// 일반 테스트에서는 성능 측정(@Tag("perf"))을 빼고, ./gradlew perfTest 로 따로 실행한다
+tasks.test {
+    useJUnitPlatform { excludeTags("perf") }
+}
+
+val perfTest by tasks.registering(Test::class) {
+    description = "대용량 데이터 성능 측정 (Docker MySQL 필요). 결과: build/perf/RESULTS.md"
+    group = "verification"
+    testClassesDirs = sourceSets["test"].output.classesDirs
+    classpath = sourceSets["test"].runtimeClasspath
+    useJUnitPlatform { includeTags("perf") }
+    maxHeapSize = "2g"
+    testLogging { showStandardStreams = true }
 }

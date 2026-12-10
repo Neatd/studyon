@@ -7,9 +7,11 @@ import com.studyon.member.domain.Member;
 import com.studyon.member.domain.MemberRepository;
 import com.studyon.notification.service.NotificationEvents.GoalAchieved;
 import com.studyon.study.domain.Study;
+import com.studyon.study.domain.StudyRepository;
 import com.studyon.study.service.StudyAccess;
 import com.studyon.studylog.domain.LogTime;
 import com.studyon.studylog.domain.PostureIssue;
+import com.studyon.studylog.domain.RankingTotal;
 import com.studyon.studylog.domain.StudyLog;
 import com.studyon.studylog.domain.StudyLogRepository;
 import com.studyon.studylog.domain.StudyLogTotals;
@@ -25,6 +27,7 @@ import com.studyon.studylog.dto.StudyLogDtos.StudyLogSummary;
 import com.studyon.subject.domain.SubjectRepository;
 import io.micrometer.core.instrument.MeterRegistry;
 import lombok.RequiredArgsConstructor;
+import org.springframework.cache.annotation.Cacheable;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -42,6 +45,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
@@ -59,6 +63,7 @@ public class StudyLogService {
     private final MemberRepository memberRepository;
     private final StudyAccess studyAccess;
     private final SubjectRepository subjectRepository;
+    private final StudyRepository studyRepository;
     private final Clock clock;
     private final MeterRegistry meterRegistry;
     private final ApplicationEventPublisher events;
@@ -233,19 +238,29 @@ public class StudyLogService {
         return 1;
     }
 
+    @Cacheable(cacheNames = "rankings", key = "'member:' + #period + ':' + #limit")
     public List<RankingResponse> memberRanking(RankingPeriod period, int limit) {
-        LocalDateTime from = period.from(LocalDate.now(clock));
-        AtomicInteger rank = new AtomicInteger();
-        return studyLogRepository.rankMembers(from, PageRequest.of(0, safeLimit(limit))).stream()
-                .map(row -> new RankingResponse(rank.incrementAndGet(), row.memberId(), row.nickname(), row.totalSeconds()))
-                .toList();
+        List<RankingTotal> totals = studyLogRepository.rankMemberTotals(
+                period.from(LocalDate.now(clock)), PageRequest.of(0, safeLimit(limit)));
+        Map<Long, String> names = memberRepository.findAllById(totals.stream().map(RankingTotal::id).toList()).stream()
+                .collect(Collectors.toMap(Member::getId, Member::getNickname));
+        return toRanking(totals, names);
     }
 
+    @Cacheable(cacheNames = "rankings", key = "'study:' + #period + ':' + #limit")
     public List<RankingResponse> studyRanking(RankingPeriod period, int limit) {
-        LocalDateTime from = period.from(LocalDate.now(clock));
+        List<RankingTotal> totals = studyLogRepository.rankStudyTotals(
+                period.from(LocalDate.now(clock)), PageRequest.of(0, safeLimit(limit)));
+        Map<Long, String> names = studyRepository.findAllById(totals.stream().map(RankingTotal::id).toList()).stream()
+                .collect(Collectors.toMap(Study::getId, Study::getName));
+        return toRanking(totals, names);
+    }
+
+    private static List<RankingResponse> toRanking(List<RankingTotal> totals, Map<Long, String> names) {
         AtomicInteger rank = new AtomicInteger();
-        return studyLogRepository.rankStudies(from, PageRequest.of(0, safeLimit(limit))).stream()
-                .map(row -> new RankingResponse(rank.incrementAndGet(), row.studyId(), row.studyName(), row.totalSeconds()))
+        return totals.stream()
+                .filter(t -> names.containsKey(t.id())) // 집계와 조회 사이에 탈퇴/삭제된 경우 제외
+                .map(t -> new RankingResponse(rank.incrementAndGet(), t.id(), names.get(t.id()), t.totalSeconds()))
                 .toList();
     }
 

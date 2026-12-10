@@ -36,25 +36,30 @@ public interface StudyLogRepository extends JpaRepository<StudyLog, Long> {
             """)
     StudyLogTotals sumByMemberSince(@Param("memberId") Long memberId, @Param("from") LocalDateTime from);
 
-    /** 기간 내 집중 시간 랭킹 (회원) — DB 에서 GROUP BY 로 집계 */
+    /**
+     * 기간 내 집중 시간 랭킹 (회원) — 1단계: study_logs 만으로 회원별 합계 상위 N명.
+     * members 를 조인한 뒤 GROUP BY 하면 기록 수만큼 조인이 일어난다. 먼저 합산해서 N명으로 줄인 뒤
+     * 닉네임은 2단계에서 N건만 PK 로 조회한다 (docs/PERFORMANCE.md).
+     * (started_at, member_id, focus_seconds) 커버링 인덱스로 테이블을 읽지 않고 집계한다.
+     */
     @Query("""
-            select new com.studyon.studylog.domain.MemberRankingRow(m.id, m.nickname, sum(l.focusSeconds))
-            from StudyLog l join l.member m
+            select new com.studyon.studylog.domain.RankingTotal(l.member.id, sum(l.focusSeconds))
+            from StudyLog l
             where l.startedAt >= :from
-            group by m.id, m.nickname
-            order by sum(l.focusSeconds) desc, m.id asc
+            group by l.member.id
+            order by sum(l.focusSeconds) desc, l.member.id asc
             """)
-    List<MemberRankingRow> rankMembers(@Param("from") LocalDateTime from, Pageable pageable);
+    List<RankingTotal> rankMemberTotals(@Param("from") LocalDateTime from, Pageable pageable);
 
-    /** 기간 내 집중 시간 랭킹 (스터디) — 스터디 화상방에서 공부한 기록만 집계 */
+    /** 기간 내 집중 시간 랭킹 (스터디) — 스터디 화상방에서 공부한 기록만, 같은 2단계 방식 */
     @Query("""
-            select new com.studyon.studylog.domain.StudyRankingRow(s.id, s.name, sum(l.focusSeconds))
-            from StudyLog l join l.study s
-            where l.startedAt >= :from
-            group by s.id, s.name
-            order by sum(l.focusSeconds) desc, s.id asc
+            select new com.studyon.studylog.domain.RankingTotal(l.study.id, sum(l.focusSeconds))
+            from StudyLog l
+            where l.startedAt >= :from and l.study is not null
+            group by l.study.id
+            order by sum(l.focusSeconds) desc, l.study.id asc
             """)
-    List<StudyRankingRow> rankStudies(@Param("from") LocalDateTime from, Pageable pageable);
+    List<RankingTotal> rankStudyTotals(@Param("from") LocalDateTime from, Pageable pageable);
 
     /** 스터디가 삭제되어도 회원의 학습 기록은 남긴다 (스터디 연결만 끊음) */
     @Modifying(clearAutomatically = true)
