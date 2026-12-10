@@ -28,7 +28,16 @@ export function useLogin() {
 
 export function useSignup() {
   return useMutation({
-    mutationFn: async (body: { email: string; password: string; nickname: string; interests: CategoryCode[] }) =>
+    mutationFn: async (body: {
+      email: string
+      password: string
+      nickname: string
+      interests: CategoryCode[]
+      agreeTerms: boolean
+      agreePrivacy: boolean
+      ageOver14: boolean
+      agreeMarketing: boolean
+    }) =>
       (await api.post<Member>('/auth/signup', body)).data,
   })
 }
@@ -55,6 +64,19 @@ export function useUpdateProfile() {
   return useMutation({
     mutationFn: async (body: { nickname: string; interests: CategoryCode[] }) =>
       (await api.patch<Member>('/members/me', body)).data,
+    onSuccess: (member) => {
+      setMember(member)
+      queryClient.setQueryData(keys.me, member)
+    },
+  })
+}
+
+export function useConsent() {
+  const setMember = useAuthStore((s) => s.setMember)
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async (body: { agreeTerms: boolean; agreePrivacy: boolean; ageOver14: boolean; agreeMarketing: boolean }) =>
+      (await api.post<Member>('/members/me/consent', body)).data,
     onSuccess: (member) => {
       setMember(member)
       queryClient.setQueryData(keys.me, member)

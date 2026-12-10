@@ -54,9 +54,9 @@ public class DemoData implements ApplicationRunner {
         if (memberRepository.existsByEmail("demo@studyon.dev")) {
             return;
         }
-        Long demo = authService.signup(new SignupRequest("demo@studyon.dev", PASSWORD, "데모유저", Set.of(Category.IT_PROGRAMMING))).id();
-        Long kim = authService.signup(new SignupRequest("kim@studyon.dev", PASSWORD, "김코딩", Set.of(Category.CAREER))).id();
-        Long lee = authService.signup(new SignupRequest("lee@studyon.dev", PASSWORD, "이알고", Set.of(Category.ACADEMICS))).id();
+        Long demo = authService.signup(SignupRequest.agreed("demo@studyon.dev", PASSWORD, "데모유저", Set.of(Category.IT_PROGRAMMING))).id();
+        Long kim = authService.signup(SignupRequest.agreed("kim@studyon.dev", PASSWORD, "김코딩", Set.of(Category.CAREER))).id();
+        Long lee = authService.signup(SignupRequest.agreed("lee@studyon.dev", PASSWORD, "이알고", Set.of(Category.ACADEMICS))).id();
 
         StudyDetail algo = studyService.create(kim, new StudyRequest("매일 알고리즘 1문제", "백준/프로그래머스 하루 한 문제 풀고 인증해요.", Category.IT_PROGRAMMING, 8));
         StudyDetail toeic = studyService.create(lee, new StudyRequest("토익 900 목표반", "주 3회 캠스터디 + 모의고사 리뷰", Category.ACADEMICS, 6));

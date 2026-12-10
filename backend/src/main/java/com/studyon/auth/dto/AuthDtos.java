@@ -2,8 +2,10 @@ package com.studyon.auth.dto;
 
 import com.studyon.member.domain.Category;
 import com.studyon.member.dto.MemberDtos.MemberResponse;
+import jakarta.validation.constraints.AssertTrue;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 
 import java.util.Set;
@@ -17,8 +19,16 @@ public final class AuthDtos {
             @NotBlank @Email @Size(max = 100) String email,
             @NotBlank @Size(min = 8, max = 64) String password,
             @NotBlank @Size(min = 2, max = 30) String nickname,
-            Set<Category> interests
+            Set<Category> interests,
+            @NotNull @AssertTrue(message = "이용약관에 동의해주세요.") Boolean agreeTerms,
+            @NotNull @AssertTrue(message = "개인정보 처리방침에 동의해주세요.") Boolean agreePrivacy,
+            @NotNull @AssertTrue(message = "만 14세 이상만 가입할 수 있어요.") Boolean ageOver14,
+            boolean agreeMarketing
     ) {
+        /** 데모/테스트 데이터용: 필수 항목에 모두 동의한 가입 요청 */
+        public static SignupRequest agreed(String email, String password, String nickname, Set<Category> interests) {
+            return new SignupRequest(email, password, nickname, interests, true, true, true, false);
+        }
     }
 
     public record LoginRequest(

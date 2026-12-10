@@ -12,6 +12,9 @@ import StudyDetailPage from './pages/StudyDetailPage'
 const LoginPage = lazy(() => import('./pages/LoginPage'))
 const SignupPage = lazy(() => import('./pages/SignupPage'))
 const OAuthCallbackPage = lazy(() => import('./pages/OAuthCallbackPage'))
+const ConsentPage = lazy(() => import('./pages/ConsentPage'))
+const TermsPage = lazy(() => import('./pages/legal/LegalPage').then((m) => ({ default: m.TermsPage })))
+const PrivacyPage = lazy(() => import('./pages/legal/LegalPage').then((m) => ({ default: m.PrivacyPage })))
 const StudyFormPage = lazy(() => import('./pages/StudyFormPage'))
 const PostFormPage = lazy(() => import('./pages/PostFormPage'))
 const PostDetailPage = lazy(() => import('./pages/PostDetailPage'))
@@ -44,6 +47,8 @@ export const router = createBrowserRouter([
       { path: '/studies', element: <StudiesPage /> },
       { path: '/studies/:studyId', element: <StudyDetailPage /> },
       { path: '/ranking', element: <RankingPage /> },
+      { path: '/terms', element: <TermsPage /> },
+      { path: '/privacy', element: <PrivacyPage /> },
 
       // 로그인 필요
       {
@@ -58,6 +63,7 @@ export const router = createBrowserRouter([
           { path: '/my/studies', element: <MyStudiesPage /> },
           { path: '/my/profile', element: <MyPage /> },
           { path: '/focus', element: <FocusRoomPage /> },
+          { path: '/consent', element: <ConsentPage /> },
         ],
       },
       { path: '*', element: <NotFoundPage /> },

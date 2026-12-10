@@ -3,6 +3,8 @@ package com.studyon.member.dto;
 import com.studyon.member.domain.AuthProvider;
 import com.studyon.member.domain.Category;
 import com.studyon.member.domain.Member;
+import com.studyon.member.domain.Terms;
+import jakarta.validation.constraints.AssertTrue;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
@@ -26,12 +28,24 @@ public final class MemberDtos {
             String nickname,
             Set<Category> interests,
             int dailyGoalMinutes,
-            AuthProvider provider
+            AuthProvider provider,
+            boolean termsAgreed,
+            boolean marketingAgreed
     ) {
         public static MemberResponse from(Member member) {
             return new MemberResponse(member.getId(), member.getEmail(), member.getNickname(),
-                    Set.copyOf(member.getInterests()), member.getDailyGoalMinutes(), member.getProvider());
+                    Set.copyOf(member.getInterests()), member.getDailyGoalMinutes(), member.getProvider(),
+                    member.hasAgreedTerms(Terms.CURRENT_VERSION), member.isMarketingAgreed());
         }
+    }
+
+    /** 소셜 로그인 가입자 또는 약관이 바뀐 기존 회원의 동의 */
+    public record ConsentRequest(
+            @NotNull @AssertTrue(message = "이용약관에 동의해주세요.") Boolean agreeTerms,
+            @NotNull @AssertTrue(message = "개인정보 처리방침에 동의해주세요.") Boolean agreePrivacy,
+            @NotNull @AssertTrue(message = "만 14세 이상만 가입할 수 있어요.") Boolean ageOver14,
+            boolean agreeMarketing
+    ) {
     }
 
     public record UpdateGoalRequest(

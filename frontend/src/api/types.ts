@@ -39,6 +39,9 @@ export interface Member {
   interests: CategoryCode[]
   dailyGoalMinutes: number
   provider: 'LOCAL' | 'GOOGLE' | 'KAKAO'
+  /** 현재 버전 약관에 동의했는지 (소셜 가입 직후나 약관 변경 시 false) */
+  termsAgreed: boolean
+  marketingAgreed: boolean
 }
 
 export interface TokenResponse {

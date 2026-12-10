@@ -6,7 +6,9 @@ import com.studyon.global.error.BusinessException;
 import com.studyon.global.error.ErrorCode;
 import com.studyon.member.domain.Member;
 import com.studyon.member.domain.MemberRepository;
+import com.studyon.member.domain.Terms;
 import com.studyon.member.dto.MemberDtos.ChangePasswordRequest;
+import com.studyon.member.dto.MemberDtos.ConsentRequest;
 import com.studyon.member.dto.MemberDtos.MemberResponse;
 import com.studyon.member.dto.MemberDtos.UpdateGoalRequest;
 import com.studyon.member.dto.MemberDtos.UpdateProfileRequest;
@@ -20,6 +22,8 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Clock;
+import java.time.LocalDateTime;
 import java.util.List;
 
 @Service
@@ -35,6 +39,7 @@ public class MemberService {
     private final PostRepository postRepository;
     private final StudyLogRepository studyLogRepository;
     private final PasswordEncoder passwordEncoder;
+    private final Clock clock;
 
     public MemberResponse me(Long memberId) {
         return MemberResponse.from(getMember(memberId));
@@ -44,6 +49,13 @@ public class MemberService {
     public MemberResponse updateProfile(Long memberId, UpdateProfileRequest request) {
         Member member = getMember(memberId);
         member.changeProfile(request.nickname().trim(), request.interests());
+        return MemberResponse.from(member);
+    }
+
+    @Transactional
+    public MemberResponse consent(Long memberId, ConsentRequest request) {
+        Member member = getMember(memberId);
+        member.agreeTerms(Terms.CURRENT_VERSION, LocalDateTime.now(clock), request.agreeMarketing());
         return MemberResponse.from(member);
     }
 

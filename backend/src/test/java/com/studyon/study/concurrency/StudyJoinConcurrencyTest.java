@@ -93,6 +93,6 @@ class StudyJoinConcurrencyTest {
     }
 
     private Long signup(String name) {
-        return authService.signup(new SignupRequest(name + "@concurrency.test", "password1234", name + "님", Set.of())).id();
+        return authService.signup(SignupRequest.agreed(name + "@concurrency.test", "password1234", name + "님", Set.of())).id();
     }
 }

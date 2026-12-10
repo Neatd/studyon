@@ -1,4 +1,5 @@
 import { zodResolver } from '@hookform/resolvers/zod'
+import { useState } from 'react'
 import { Controller, useForm } from 'react-hook-form'
 import { Link, useNavigate } from 'react-router'
 import { toast } from 'sonner'
@@ -7,6 +8,8 @@ import { getErrorMessage } from '@/api/client'
 import { useSignup } from '@/api/mutations'
 import type { CategoryCode } from '@/api/types'
 import { CategoryChips } from '@/components/CategoryChips'
+import { EMPTY_CONSENT, requiredConsentGiven } from '@/components/consent'
+import { ConsentFields } from '@/components/ConsentFields'
 import { Button, Card, Field, Input } from '@/components/ui'
 
 // 서버 검증 규칙(@Valid)과 동일한 규칙을 프론트에서도 먼저 검사한다
@@ -27,6 +30,7 @@ type FormValues = z.infer<typeof schema>
 export default function SignupPage() {
   const navigate = useNavigate()
   const signup = useSignup()
+  const [consent, setConsent] = useState(EMPTY_CONSENT)
   const {
     register,
     control,
@@ -39,7 +43,7 @@ export default function SignupPage() {
 
   const onSubmit = handleSubmit(({ email, password, nickname, interests }) =>
     signup.mutate(
-      { email, password, nickname, interests: interests as CategoryCode[] },
+      { email, password, nickname, interests: interests as CategoryCode[], ...consent },
       {
         onSuccess: () => {
           toast.success('회원가입이 완료되었습니다. 로그인해주세요.')
@@ -81,12 +85,19 @@ export default function SignupPage() {
               )}
             />
           </div>
+          <ConsentFields value={consent} onChange={setConsent} />
           {signup.isError && (
             <p className="whitespace-pre-line rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-700">
               {getErrorMessage(signup.error)}
             </p>
           )}
-          <Button type="submit" className="w-full" size="lg" loading={signup.isPending}>
+          <Button
+            type="submit"
+            className="w-full"
+            size="lg"
+            loading={signup.isPending}
+            disabled={!requiredConsentGiven(consent)}
+          >
             가입하기
           </Button>
         </form>

@@ -16,6 +16,7 @@ import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 
+import java.time.LocalDateTime;
 import java.util.EnumSet;
 import java.util.HashSet;
 import java.util.Set;
@@ -52,6 +53,16 @@ public class Member extends BaseTimeEntity {
     @Column(name = "provider_id", length = 100)
     private String providerId;
 
+    /** 동의한 약관 버전 (약관이 바뀌면 다시 동의를 받기 위해 버전을 저장) */
+    @Column(name = "terms_version", length = 20)
+    private String termsVersion;
+
+    @Column(name = "terms_agreed_at")
+    private LocalDateTime termsAgreedAt;
+
+    @Column(name = "marketing_agreed", nullable = false)
+    private boolean marketingAgreed;
+
     /** 하루 목표 집중 시간(분) */
     @Column(name = "daily_goal_minutes", nullable = false)
     private int dailyGoalMinutes = DEFAULT_DAILY_GOAL_MINUTES;
@@ -81,6 +92,17 @@ public class Member extends BaseTimeEntity {
     public void linkSocial(AuthProvider provider, String providerId) {
         this.provider = provider;
         this.providerId = providerId;
+    }
+
+    /** 이용약관·개인정보 처리방침(필수) 동의 기록 */
+    public void agreeTerms(String version, LocalDateTime agreedAt, boolean marketing) {
+        this.termsVersion = version;
+        this.termsAgreedAt = agreedAt;
+        this.marketingAgreed = marketing;
+    }
+
+    public boolean hasAgreedTerms(String currentVersion) {
+        return termsAgreedAt != null && currentVersion.equals(termsVersion);
     }
 
     public boolean isSocial() {

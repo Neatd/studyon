@@ -43,6 +43,8 @@ class SocialLoginTest extends IntegrationTest {
         assertThat(member.getProvider()).isEqualTo(AuthProvider.KAKAO);
         assertThat(member.getEmail()).isEqualTo("kakao_123456789@social.studyon");
         assertThat(member.getNickname()).isEqualTo("카카오유저");
+        // 소셜 가입은 아직 약관에 동의하지 않은 상태 → 프론트가 동의 화면으로 보낸다
+        assertThat(member.hasAgreedTerms(com.studyon.member.domain.Terms.CURRENT_VERSION)).isFalse();
     }
 
     @Test

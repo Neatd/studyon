@@ -36,7 +36,7 @@ class AuthApiTest extends IntegrationTest {
         mockMvc.perform(post("/api/auth/signup")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
-                                {"email":"dup@test.com","password":"password1234","nickname":"중복2"}
+                                {"email":"dup@test.com","password":"password1234","nickname":"중복2","agreeTerms":true,"agreePrivacy":true,"ageOver14":true}
                                 """))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value("DUPLICATE_EMAIL"));
@@ -53,6 +53,35 @@ class AuthApiTest extends IntegrationTest {
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("INVALID_INPUT"))
                 .andExpect(jsonPath("$.errors").isArray());
+    }
+
+    @Test
+    @DisplayName("필수 약관에 동의하지 않으면 가입할 수 없다")
+    void requiresConsent() throws Exception {
+        mockMvc.perform(post("/api/auth/signup")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"email":"noagree@test.com","password":"password1234","nickname":"미동의","agreeTerms":true,"agreePrivacy":false,"ageOver14":true}
+                                """))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors[0].field").value("agreePrivacy"));
+    }
+
+    @Test
+    @DisplayName("가입하면 약관 동의 상태가 기록되고, 소셜 가입자는 동의 API 로 동의한다")
+    void consentRecorded() throws Exception {
+        String bearer = bearerOf("agree@test.com", "동의함");
+        mockMvc.perform(get("/api/members/me").header("Authorization", bearer))
+                .andExpect(jsonPath("$.termsAgreed").value(true));
+
+        mockMvc.perform(post("/api/members/me/consent")
+                        .header("Authorization", bearer)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"agreeTerms":true,"agreePrivacy":true,"ageOver14":true,"agreeMarketing":true}
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.marketingAgreed").value(true));
     }
 
     @Test

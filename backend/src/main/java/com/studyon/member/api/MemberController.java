@@ -2,6 +2,7 @@ package com.studyon.member.api;
 
 import com.studyon.global.security.LoginMember;
 import com.studyon.member.dto.MemberDtos.ChangePasswordRequest;
+import com.studyon.member.dto.MemberDtos.ConsentRequest;
 import com.studyon.member.dto.MemberDtos.MemberResponse;
 import com.studyon.member.dto.MemberDtos.UpdateGoalRequest;
 import com.studyon.member.dto.MemberDtos.UpdateProfileRequest;
@@ -14,6 +15,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
@@ -37,6 +39,12 @@ public class MemberController {
     @PatchMapping
     public MemberResponse updateProfile(@LoginMember Long memberId, @Valid @RequestBody UpdateProfileRequest request) {
         return memberService.updateProfile(memberId, request);
+    }
+
+    @Operation(summary = "약관 동의 (소셜 가입자 또는 약관 변경 시)")
+    @PostMapping("/consent")
+    public MemberResponse consent(@LoginMember Long memberId, @Valid @RequestBody ConsentRequest request) {
+        return memberService.consent(memberId, request);
     }
 
     @Operation(summary = "하루 목표 집중 시간 변경 (분)")

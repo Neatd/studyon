@@ -1,7 +1,7 @@
 import type { Page, Route } from '@playwright/test'
 
 /** 테스트용 가짜 백엔드. 로그인 전에는 refresh 가 401 이고, 로그인하면 토큰을 준다. */
-export async function mockApi(page: Page) {
+export async function mockApi(page: Page, options: { termsAgreed?: boolean } = {}) {
   let loggedIn = false
   const member = {
     id: 1,
@@ -10,6 +10,8 @@ export async function mockApi(page: Page) {
     interests: ['IT_PROGRAMMING'],
     dailyGoalMinutes: 60,
     provider: 'LOCAL',
+    termsAgreed: options.termsAgreed ?? true,
+    marketingAgreed: false,
   }
   const token = { accessToken: 'e2e-token', expiresIn: 900, member }
   const emptyPage = { content: [], page: 0, size: 12, totalElements: 0, totalPages: 0, hasNext: false }
@@ -42,6 +44,10 @@ export async function mockApi(page: Page) {
       return json(route, 200, token)
     }
     if (path === '/auth/providers') return json(route, 200, [])
+    if (path === '/members/me/consent' && method === 'POST') {
+      member.termsAgreed = true
+      return json(route, 200, member)
+    }
     if (path === '/categories') {
       return json(route, 200, [
         { code: 'IT_PROGRAMMING', label: '개발/프로그래밍' },

@@ -32,7 +32,7 @@ public abstract class IntegrationTest {
         mockMvc.perform(post("/api/auth/signup")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
-                                {"email":"%s","password":"%s","nickname":"%s","interests":["IT_PROGRAMMING"]}
+                                {"email":"%s","password":"%s","nickname":"%s","interests":["IT_PROGRAMMING"],"agreeTerms":true,"agreePrivacy":true,"ageOver14":true}
                                 """.formatted(email, PASSWORD, nickname)))
                 .andExpect(status().isCreated());
     }

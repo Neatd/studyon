@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test'
 import { mockApi } from './mockApi'
 
+test.describe('기본 흐름', () => {
 test.beforeEach(async ({ page }) => {
   await mockApi(page)
 })
@@ -45,4 +46,20 @@ test('스터디 검색어는 URL 에 저장되어 새로고침해도 유지된�
 
   await page.reload()
   await expect(page.getByText('토익 스터디')).toBeVisible()
+})
+})
+
+test('약관에 동의하지 않은 회원(소셜 가입 직후)은 동의 화면을 먼저 거친다', async ({ page }) => {
+  await mockApi(page, { termsAgreed: false })
+  await page.goto('/login')
+  await page.getByLabel('이메일').fill('tester@studyon.dev')
+  await page.getByLabel('비밀번호').fill('password1234')
+  await page.getByRole('button', { name: '로그인' }).last().click()
+
+  await expect(page).toHaveURL(/\/consent$/)
+  const submit = page.getByRole('button', { name: '동의하고 시작하기' })
+  await expect(submit).toBeDisabled()
+  await page.getByLabel('전체 동의').check()
+  await submit.click()
+  await expect(page.getByRole('heading', { name: /안녕하세요, 테스터님/ })).toBeVisible()
 })

@@ -12,6 +12,7 @@ import com.studyon.global.error.ErrorCode;
 import com.studyon.global.security.AccessTokenProvider;
 import com.studyon.member.domain.Member;
 import com.studyon.member.domain.MemberRepository;
+import com.studyon.member.domain.Terms;
 import com.studyon.member.dto.MemberDtos.MemberResponse;
 import io.micrometer.core.instrument.MeterRegistry;
 import lombok.RequiredArgsConstructor;
@@ -49,6 +50,7 @@ public class AuthService {
             throw new BusinessException(ErrorCode.DUPLICATE_EMAIL);
         }
         Member member = new Member(email, passwordEncoder.encode(request.password()), request.nickname().trim(), request.interests());
+        member.agreeTerms(Terms.CURRENT_VERSION, LocalDateTime.now(clock), request.agreeMarketing());
         return MemberResponse.from(memberRepository.save(member));
     }
 

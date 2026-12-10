@@ -1,6 +1,6 @@
 import { clsx } from 'clsx'
 import { Suspense, useState } from 'react'
-import { Link, NavLink, Outlet, useNavigate } from 'react-router'
+import { Link, Navigate, NavLink, Outlet, useLocation, useNavigate } from 'react-router'
 import { useLogout } from '@/api/mutations'
 import { useAuthStore } from '@/stores/auth'
 import { Button, PageLoader } from './ui'
@@ -18,6 +18,12 @@ export function Layout() {
   const logout = useLogout()
   const navigate = useNavigate()
   const [menuOpen, setMenuOpen] = useState(false)
+  const location = useLocation()
+
+  // 소셜 가입 직후이거나 약관이 바뀐 회원은 동의 화면을 먼저 거친다
+  const needsConsent =
+    member && !member.termsAgreed && !['/consent', '/terms', '/privacy'].includes(location.pathname)
+  if (needsConsent) return <Navigate to="/consent" replace />
 
   const onLogout = () => {
     logout.mutate(undefined, { onSettled: () => navigate('/login') })
@@ -94,11 +100,26 @@ export function Layout() {
         )}
       </header>
 
-      <main className="mx-auto max-w-6xl px-4 py-8">
+      <main className="mx-auto min-h-[70vh] max-w-6xl px-4 py-8">
         <Suspense fallback={<PageLoader />}>
           <Outlet />
         </Suspense>
       </main>
+
+      <footer className="border-t border-slate-200/70 py-8 text-center text-xs text-slate-400">
+        <div className="flex justify-center gap-4">
+          <Link to="/terms" className="hover:text-slate-600">
+            이용약관
+          </Link>
+          <Link to="/privacy" className="font-semibold hover:text-slate-600">
+            개인정보 처리방침
+          </Link>
+          <a href="https://github.com/Neatd/studyon" target="_blank" rel="noreferrer" className="hover:text-slate-600">
+            GitHub
+          </a>
+        </div>
+        <p className="mt-2">© StudyOn · 카메라 영상은 서버로 전송되지 않아요</p>
+      </footer>
     </div>
   )
 }
