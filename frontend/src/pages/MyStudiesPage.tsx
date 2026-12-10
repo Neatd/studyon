@@ -55,7 +55,9 @@ export default function MyStudiesPage() {
                   </div>
                   <div className="text-right text-sm">
                     <p className="font-semibold text-slate-800">{formatDuration(log.focusSeconds)}</p>
-                    <p className="text-xs text-slate-400">자세 경고 {log.postureWarnings}회</p>
+                    <p className="text-xs text-slate-400">
+                      자세 경고 {log.postureWarnings}회{log.postureScore !== null && ` · 자세 점수 ${log.postureScore}점`}
+                    </p>
                   </div>
                 </div>
               ))}

@@ -8,6 +8,7 @@ import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MvcResult;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -74,6 +75,27 @@ class AuthApiTest extends IntegrationTest {
         mockMvc.perform(get("/api/studies/me"))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.code").value("AUTH_REQUIRED"));
+    }
+
+    @Test
+    @DisplayName("학습 기록(자세 문제 포함)이 있어도 회원 탈퇴가 된다")
+    void withdrawWithStudyLogs() throws Exception {
+        String bearer = bearerOf("bye@test.com", "탈퇴");
+        java.time.Instant end = java.time.Instant.now().truncatedTo(java.time.temporal.ChronoUnit.SECONDS);
+        mockMvc.perform(post("/api/study-logs")
+                        .header("Authorization", bearer)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"startedAt":"%s","endedAt":"%s","focusSeconds":300,"postureWarnings":2,"postureScore":70,"postureIssues":{"HEAD_DOWN":2}}
+                                """.formatted(end.minusSeconds(600), end)))
+                .andExpect(status().isCreated());
+
+        mockMvc.perform(delete("/api/members/me").header("Authorization", bearer))
+                .andExpect(status().isNoContent());
+        mockMvc.perform(post("/api/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"email\":\"bye@test.com\",\"password\":\"password1234\"}"))
+                .andExpect(status().isUnauthorized());
     }
 
     @Test

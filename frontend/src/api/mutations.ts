@@ -6,6 +6,7 @@ import type {
   CategoryCode,
   Member,
   PostDetail,
+  PostureIssueCode,
   StudyDetail,
   StudyLog,
   StudyRequest,
@@ -186,6 +187,8 @@ export function useRecordStudyLog() {
       endedAt: string
       focusSeconds: number
       postureWarnings: number
+      postureScore?: number
+      postureIssues?: Partial<Record<PostureIssueCode, number>>
     }) => (await api.post<StudyLog>('/study-logs', body)).data,
     onSuccess: () =>
       Promise.all([

@@ -51,6 +51,14 @@ public interface StudyLogRepository extends JpaRepository<StudyLog, Long> {
     @Query("update StudyLog l set l.study = null where l.study.id = :studyId")
     void detachStudy(@Param("studyId") Long studyId);
 
+    /** 벌크 삭제는 @ElementCollection 을 지워주지 않으므로 자세 문제 행을 먼저 지운다 (FK 위반 방지) */
+    @Modifying(clearAutomatically = true)
+    @Query(value = """
+            delete from study_log_posture_issues
+            where study_log_id in (select id from study_logs where member_id = :memberId)
+            """, nativeQuery = true)
+    void deletePostureIssuesByMemberId(@Param("memberId") Long memberId);
+
     @Modifying(clearAutomatically = true)
     @Query("delete from StudyLog l where l.member.id = :memberId")
     void deleteAllByMemberId(@Param("memberId") Long memberId);

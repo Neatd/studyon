@@ -44,6 +44,54 @@ class StudyLogApiTest extends IntegrationTest {
     }
 
     @Test
+    @DisplayName("자세 점수와 자세 문제별 횟수를 저장하고, 요약에서 집중 시간 가중평균과 많은 순으로 돌려준다")
+    void postureDetails() throws Exception {
+        String bearer = bearerOf("posture@test.com", "자세왕");
+        Instant end = Instant.now().truncatedTo(ChronoUnit.SECONDS);
+
+        // 20분 세션 점수 90, 10분 세션 점수 60 → 가중평균 (90*1200 + 60*600) / 1800 = 80
+        saveLog(bearer, end.minus(25, ChronoUnit.MINUTES), end.minus(5, ChronoUnit.MINUTES), 1200, 3, 90,
+                "{\"HEAD_DOWN\":2,\"SHOULDER_TILT\":1}");
+        saveLog(bearer, end.minus(12, ChronoUnit.MINUTES), end.minus(2, ChronoUnit.MINUTES), 600, 2, 60,
+                "{\"HEAD_DOWN\":2}");
+
+        mockMvc.perform(get("/api/study-logs/me/summary").header("Authorization", bearer))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.weekPostureScore").value(80))
+                .andExpect(jsonPath("$.weekIssues[0].code").value("HEAD_DOWN"))
+                .andExpect(jsonPath("$.weekIssues[0].count").value(4))
+                .andExpect(jsonPath("$.weekIssues[0].label").value("거북목·고개 숙임"));
+
+        mockMvc.perform(get("/api/study-logs/me").header("Authorization", bearer))
+                .andExpect(jsonPath("$.content[0].postureScore").exists());
+    }
+
+    @Test
+    @DisplayName("자세 점수가 0~100 범위를 벗어나면 400")
+    void rejectInvalidPostureScore() throws Exception {
+        String bearer = bearerOf("score@test.com", "점수");
+        Instant end = Instant.now().truncatedTo(ChronoUnit.SECONDS);
+        mockMvc.perform(post("/api/study-logs")
+                        .header("Authorization", bearer)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"startedAt":"%s","endedAt":"%s","focusSeconds":60,"postureWarnings":0,"postureScore":150}
+                                """.formatted(end.minus(5, ChronoUnit.MINUTES), end)))
+                .andExpect(status().isBadRequest());
+    }
+
+    private void saveLog(String bearer, Instant start, Instant end, int focus, int warnings, int score, String issues)
+            throws Exception {
+        mockMvc.perform(post("/api/study-logs")
+                        .header("Authorization", bearer)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"startedAt":"%s","endedAt":"%s","focusSeconds":%d,"postureWarnings":%d,"postureScore":%d,"postureIssues":%s}
+                                """.formatted(start, end, focus, warnings, score, issues)))
+                .andExpect(status().isCreated());
+    }
+
+    @Test
     @DisplayName("세션 시간보다 긴 집중 시간은 거부한다 (랭킹 조작 방지)")
     void rejectInvalidLog() throws Exception {
         String bearer = bearerOf("cheat@test.com", "치터");

@@ -2,15 +2,20 @@ package com.studyon.studylog.domain;
 
 import com.studyon.member.domain.Member;
 import com.studyon.study.domain.Study;
+import jakarta.persistence.CollectionTable;
 import jakarta.persistence.Column;
+import jakarta.persistence.ElementCollection;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EntityListeners;
+import jakarta.persistence.EnumType;
 import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
+import jakarta.persistence.MapKeyColumn;
+import jakarta.persistence.MapKeyEnumerated;
 import jakarta.persistence.Table;
 import lombok.AccessLevel;
 import lombok.Getter;
@@ -19,6 +24,8 @@ import org.springframework.data.annotation.CreatedDate;
 import org.springframework.data.jpa.domain.support.AuditingEntityListener;
 
 import java.time.LocalDateTime;
+import java.util.HashMap;
+import java.util.Map;
 
 /**
  * 학습 기록 한 건 = 집중 세션 한 번
@@ -58,17 +65,37 @@ public class StudyLog {
     @Column(name = "posture_warnings", nullable = false)
     private int postureWarnings;
 
+    /** 세션 자세 점수 (0~100, 판정한 시간 중 바른 자세였던 시간 비율). 카메라를 못 쓴 세션은 null */
+    @Column(name = "posture_score")
+    private Integer postureScore;
+
+    /** 자세 문제 종류별 경고 횟수 (AI 코치와 자세 리포트에서 사용) */
+    @ElementCollection
+    @CollectionTable(name = "study_log_posture_issues", joinColumns = @JoinColumn(name = "study_log_id"))
+    @MapKeyEnumerated(EnumType.STRING)
+    @MapKeyColumn(name = "issue", length = 30)
+    @Column(name = "warning_count", nullable = false)
+    private Map<PostureIssue, Integer> postureIssues = new HashMap<>();
+
     @CreatedDate
     @Column(name = "created_at", nullable = false, updatable = false)
     private LocalDateTime createdAt;
 
     public StudyLog(Member member, Study study, LocalDateTime startedAt, LocalDateTime endedAt,
-                    int focusSeconds, int postureWarnings) {
+                    int focusSeconds, int postureWarnings, Integer postureScore, Map<PostureIssue, Integer> postureIssues) {
         this.member = member;
         this.study = study;
         this.startedAt = startedAt;
         this.endedAt = endedAt;
         this.focusSeconds = focusSeconds;
         this.postureWarnings = postureWarnings;
+        this.postureScore = postureScore;
+        if (postureIssues != null && !postureIssues.isEmpty()) {
+            postureIssues.forEach((issue, count) -> {
+                if (issue != null && count != null && count > 0) {
+                    this.postureIssues.put(issue, count);
+                }
+            });
+        }
     }
 }

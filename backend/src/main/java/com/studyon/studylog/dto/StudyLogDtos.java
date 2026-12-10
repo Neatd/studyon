@@ -1,7 +1,9 @@
 package com.studyon.studylog.dto;
 
+import com.studyon.studylog.domain.PostureIssue;
 import com.studyon.studylog.domain.StudyLog;
 import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.PositiveOrZero;
 
@@ -9,6 +11,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Map;
 
 public final class StudyLogDtos {
 
@@ -24,7 +27,9 @@ public final class StudyLogDtos {
             @NotNull Instant startedAt,
             @NotNull Instant endedAt,
             @NotNull @PositiveOrZero @Max(86_400) Integer focusSeconds,
-            @NotNull @PositiveOrZero @Max(10_000) Integer postureWarnings
+            @NotNull @PositiveOrZero @Max(10_000) Integer postureWarnings,
+            @Min(0) @Max(100) Integer postureScore,
+            Map<PostureIssue, @PositiveOrZero @Max(10_000) Integer> postureIssues
     ) {
     }
 
@@ -35,7 +40,8 @@ public final class StudyLogDtos {
             LocalDateTime startedAt,
             LocalDateTime endedAt,
             int focusSeconds,
-            int postureWarnings
+            int postureWarnings,
+            Integer postureScore
     ) {
         public static StudyLogResponse from(StudyLog log) {
             return new StudyLogResponse(
@@ -45,18 +51,29 @@ public final class StudyLogDtos {
                     log.getStartedAt(),
                     log.getEndedAt(),
                     log.getFocusSeconds(),
-                    log.getPostureWarnings());
+                    log.getPostureWarnings(),
+                    log.getPostureScore());
         }
     }
 
-    public record DailyFocus(LocalDate date, long focusSeconds, long postureWarnings) {
+    public record DailyFocus(LocalDate date, long focusSeconds, long postureWarnings, Integer postureScore) {
     }
 
+    public record IssueCount(PostureIssue code, String label, long count) {
+    }
+
+    /**
+     * 홈 대시보드 요약
+     * postureScore 는 집중 시간으로 가중평균한 자세 점수 (긴 세션의 점수가 더 크게 반영됨)
+     */
     public record StudyLogSummary(
             long todayFocusSeconds,
             long todayPostureWarnings,
             long todaySessions,
+            Integer todayPostureScore,
             long weekFocusSeconds,
+            Integer weekPostureScore,
+            List<IssueCount> weekIssues,
             List<DailyFocus> daily
     ) {
     }

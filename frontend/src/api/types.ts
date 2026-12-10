@@ -116,14 +116,20 @@ export interface StudyLog {
   endedAt: string
   focusSeconds: number
   postureWarnings: number
+  postureScore: number | null
 }
+
+export type PostureIssueCode = 'SHOULDER_TILT' | 'HEAD_TILT' | 'HEAD_SIDE' | 'HEAD_DOWN' | 'TOO_CLOSE' | 'SLOUCH'
 
 export interface StudyLogSummary {
   todayFocusSeconds: number
   todayPostureWarnings: number
   todaySessions: number
+  todayPostureScore: number | null
   weekFocusSeconds: number
-  daily: { date: string; focusSeconds: number; postureWarnings: number }[]
+  weekPostureScore: number | null
+  weekIssues: { code: PostureIssueCode; label: string; count: number }[]
+  daily: { date: string; focusSeconds: number; postureWarnings: number; postureScore: number | null }[]
 }
 
 export type RankingPeriod = 'DAY' | 'WEEK' | 'MONTH'

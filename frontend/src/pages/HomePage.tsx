@@ -3,6 +3,7 @@ import { Link } from 'react-router'
 import { feedQuery, logSummaryQuery, myStudiesQuery, recruitingQuery } from '@/api/queries'
 import type { StudyLogSummary } from '@/api/types'
 import { StudyCard } from '@/components/StudyCard'
+import { PostureReport } from '@/features/posture/PostureReport'
 import { Card, EmptyState, LinkButton, PageLoader } from '@/components/ui'
 import { formatDateTime, formatDuration, weekdayLabel } from '@/lib/format'
 import { useAuthStore } from '@/stores/auth'
@@ -68,12 +69,22 @@ function Dashboard() {
           </div>
           <LinkButton to="/focus">집중 모드 시작</LinkButton>
         </div>
-        <div className="mt-5 grid gap-4 sm:grid-cols-3">
+        <div className="mt-5 grid grid-cols-2 gap-4 lg:grid-cols-4">
           <StatCard label="오늘 집중 시간" value={formatDuration(summary.data?.todayFocusSeconds ?? 0)} />
-          <StatCard label="오늘 자세 경고" value={`${summary.data?.todayPostureWarnings ?? 0}회`} />
+          <StatCard
+            label="오늘 자세 점수"
+            value={scoreText(summary.data?.todayPostureScore)}
+            sub={`경고 ${summary.data?.todayPostureWarnings ?? 0}회`}
+          />
           <StatCard label="최근 7일 집중" value={formatDuration(summary.data?.weekFocusSeconds ?? 0)} />
+          <StatCard label="최근 7일 자세 점수" value={scoreText(summary.data?.weekPostureScore)} />
         </div>
-        {summary.data && <WeeklyChart daily={summary.data.daily} />}
+        {summary.data && (
+          <div className="mt-4 grid gap-4 lg:grid-cols-[3fr_2fr]">
+            <WeeklyChart daily={summary.data.daily} />
+            <PostureReport summary={summary.data} />
+          </div>
+        )}
       </section>
 
       <section>
@@ -129,11 +140,16 @@ function Dashboard() {
   )
 }
 
-function StatCard({ label, value }: { label: string; value: string }) {
+function scoreText(score: number | null | undefined) {
+  return score === null || score === undefined ? '-' : `${score}점`
+}
+
+function StatCard({ label, value, sub }: { label: string; value: string; sub?: string }) {
   return (
     <Card>
       <p className="text-sm text-slate-500">{label}</p>
       <p className="mt-1 text-2xl font-bold text-slate-900">{value}</p>
+      {sub && <p className="mt-0.5 text-xs text-slate-400">{sub}</p>}
     </Card>
   )
 }
@@ -141,8 +157,8 @@ function StatCard({ label, value }: { label: string; value: string }) {
 function WeeklyChart({ daily }: { daily: StudyLogSummary['daily'] }) {
   const max = Math.max(3600, ...daily.map((d) => d.focusSeconds))
   return (
-    <Card className="mt-4">
-      <p className="text-sm font-semibold text-slate-700">최근 7일</p>
+    <Card>
+      <p className="text-sm font-semibold text-slate-700">최근 7일 집중 시간</p>
       <div className="mt-4 flex h-36 items-end gap-3">
         {daily.map((d) => (
           <div key={d.date} className="flex flex-1 flex-col items-center gap-2">
@@ -150,7 +166,7 @@ function WeeklyChart({ daily }: { daily: StudyLogSummary['daily'] }) {
               <div
                 className="w-full rounded-t-lg bg-brand-500/80 transition-all"
                 style={{ height: `${Math.max(2, (d.focusSeconds / max) * 100)}%` }}
-                title={`${formatDuration(d.focusSeconds)} · 자세 경고 ${d.postureWarnings}회`}
+                title={`${formatDuration(d.focusSeconds)} · 자세 경고 ${d.postureWarnings}회${d.postureScore !== null ? ` · 자세 ${d.postureScore}점` : ''}`}
               />
             </div>
             <span className="text-xs text-slate-400">{weekdayLabel(d.date)}</span>

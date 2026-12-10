@@ -70,6 +70,7 @@ public class MemberService {
         List<Long> ledStudyIds = ledStudies.stream().map(Study::getId).toList();
 
         refreshTokenRepository.deleteAllByMemberId(memberId);
+        studyLogRepository.deletePostureIssuesByMemberId(memberId);
         studyLogRepository.deleteAllByMemberId(memberId);
         postRepository.deleteAllByAuthorId(memberId);
         for (Long studyId : ledStudyIds) {

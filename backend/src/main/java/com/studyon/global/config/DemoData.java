@@ -8,6 +8,7 @@ import com.studyon.study.domain.StudyRepository;
 import com.studyon.study.dto.StudyDtos.StudyDetail;
 import com.studyon.study.dto.StudyDtos.StudyRequest;
 import com.studyon.study.service.StudyService;
+import com.studyon.studylog.domain.PostureIssue;
 import com.studyon.studylog.domain.StudyLog;
 import com.studyon.studylog.domain.StudyLogRepository;
 import lombok.RequiredArgsConstructor;
@@ -21,6 +22,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.Clock;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 /**
@@ -65,20 +67,24 @@ public class DemoData implements ApplicationRunner {
         studyService.join(toeic.id(), kim);
 
         LocalDateTime now = LocalDateTime.now(clock);
+        // 회원, 스터디, 며칠 전, 집중 초, 자세 경고, 자세 점수, 주로 나온 자세 문제
         List<Object[]> logs = List.of(
-                new Object[]{demo, algo.id(), 0, 3600, 2},
-                new Object[]{demo, null, 1, 5400, 5},
-                new Object[]{demo, algo.id(), 2, 2700, 1},
-                new Object[]{kim, algo.id(), 0, 7200, 3},
-                new Object[]{kim, toeic.id(), 3, 4800, 0},
-                new Object[]{lee, toeic.id(), 0, 6000, 4});
+                new Object[]{demo, algo.id(), 0, 3600, 2, 88, PostureIssue.HEAD_DOWN},
+                new Object[]{demo, null, 1, 5400, 5, 71, PostureIssue.HEAD_DOWN},
+                new Object[]{demo, algo.id(), 2, 2700, 1, 93, PostureIssue.SHOULDER_TILT},
+                new Object[]{demo, null, 4, 4200, 4, 76, PostureIssue.TOO_CLOSE},
+                new Object[]{kim, algo.id(), 0, 7200, 3, 85, PostureIssue.SLOUCH},
+                new Object[]{kim, toeic.id(), 3, 4800, 0, 97, PostureIssue.HEAD_SIDE},
+                new Object[]{lee, toeic.id(), 0, 6000, 4, 79, PostureIssue.HEAD_DOWN});
         for (Object[] l : logs) {
             LocalDateTime start = now.minusDays((Integer) l[2]).withHour(9).withMinute(0);
             int seconds = (Integer) l[3];
+            int warnings = (Integer) l[4];
             studyLogRepository.save(new StudyLog(
                     memberRepository.getReferenceById((Long) l[0]),
                     l[1] == null ? null : studyRepository.getReferenceById((Long) l[1]),
-                    start, start.plusSeconds(seconds), seconds, (Integer) l[4]));
+                    start, start.plusSeconds(seconds), seconds, warnings, (Integer) l[5],
+                    warnings == 0 ? Map.of() : Map.of((PostureIssue) l[6], warnings)));
         }
         log.info("데모 데이터 생성 완료 — 로그인: demo@studyon.dev / {}", PASSWORD);
     }

@@ -6,11 +6,13 @@ import com.studyon.global.error.ErrorCode;
 import com.studyon.member.domain.MemberRepository;
 import com.studyon.study.domain.Study;
 import com.studyon.study.service.StudyAccess;
+import com.studyon.studylog.domain.PostureIssue;
 import com.studyon.studylog.domain.StudyLog;
 import com.studyon.studylog.domain.StudyLogRepository;
 import com.studyon.studylog.domain.StudyLogTotals;
 import com.studyon.studylog.dto.StudyLogDtos.CreateStudyLogRequest;
 import com.studyon.studylog.dto.StudyLogDtos.DailyFocus;
+import com.studyon.studylog.dto.StudyLogDtos.IssueCount;
 import com.studyon.studylog.dto.StudyLogDtos.RankingPeriod;
 import com.studyon.studylog.dto.StudyLogDtos.RankingResponse;
 import com.studyon.studylog.dto.StudyLogDtos.StudyLogResponse;
@@ -27,6 +29,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
@@ -71,7 +74,9 @@ public class StudyLogService {
                 LocalDateTime.ofInstant(request.startedAt(), clock.getZone()),
                 LocalDateTime.ofInstant(request.endedAt(), clock.getZone()),
                 request.focusSeconds(),
-                request.postureWarnings()));
+                request.postureWarnings(),
+                request.postureScore(),
+                request.postureIssues()));
         return StudyLogResponse.from(log);
     }
 
@@ -80,37 +85,78 @@ public class StudyLogService {
     }
 
     /**
-     * 홈 대시보드: 오늘 통계 + 최근 7일 일별 집중 시간
+     * 홈 대시보드: 오늘 통계 + 최근 7일 일별 집중 시간 / 자세 점수 / 자세 문제 종류별 횟수
      */
     public StudyLogSummary summary(Long memberId) {
         LocalDate today = LocalDate.now(clock);
         StudyLogTotals todayTotals = studyLogRepository.sumByMemberSince(memberId, today.atStartOfDay());
 
         LocalDate firstDay = today.minusDays(SUMMARY_DAYS - 1L);
-        Map<LocalDate, long[]> byDay = new TreeMap<>();
+        Map<LocalDate, DayAccumulator> byDay = new TreeMap<>();
         for (int i = 0; i < SUMMARY_DAYS; i++) {
-            byDay.put(firstDay.plusDays(i), new long[]{0, 0});
+            byDay.put(firstDay.plusDays(i), new DayAccumulator());
         }
+        Map<PostureIssue, Long> issueTotals = new EnumMap<>(PostureIssue.class);
+        ScoreAverage weekScore = new ScoreAverage();
+
         for (StudyLog log : studyLogRepository.findByMemberIdAndStartedAtGreaterThanEqual(memberId, firstDay.atStartOfDay())) {
-            long[] totals = byDay.get(log.getStartedAt().toLocalDate());
-            if (totals != null) {
-                totals[0] += log.getFocusSeconds();
-                totals[1] += log.getPostureWarnings();
+            DayAccumulator day = byDay.get(log.getStartedAt().toLocalDate());
+            if (day == null) {
+                continue;
             }
+            day.focusSeconds += log.getFocusSeconds();
+            day.warnings += log.getPostureWarnings();
+            day.score.add(log.getPostureScore(), log.getFocusSeconds());
+            weekScore.add(log.getPostureScore(), log.getFocusSeconds());
+            log.getPostureIssues().forEach((issue, count) -> issueTotals.merge(issue, count.longValue(), Long::sum));
         }
 
         List<DailyFocus> daily = new ArrayList<>();
         long weekTotal = 0;
-        for (Map.Entry<LocalDate, long[]> entry : byDay.entrySet()) {
-            daily.add(new DailyFocus(entry.getKey(), entry.getValue()[0], entry.getValue()[1]));
-            weekTotal += entry.getValue()[0];
+        for (Map.Entry<LocalDate, DayAccumulator> entry : byDay.entrySet()) {
+            DayAccumulator day = entry.getValue();
+            daily.add(new DailyFocus(entry.getKey(), day.focusSeconds, day.warnings, day.score.result()));
+            weekTotal += day.focusSeconds;
         }
+        List<IssueCount> weekIssues = issueTotals.entrySet().stream()
+                .sorted(Map.Entry.<PostureIssue, Long>comparingByValue().reversed())
+                .map(e -> new IssueCount(e.getKey(), e.getKey().label(), e.getValue()))
+                .toList();
+
         return new StudyLogSummary(
                 todayTotals.focusSeconds(),
                 todayTotals.postureWarnings(),
                 todayTotals.sessions(),
+                byDay.get(today).score.result(),
                 weekTotal,
+                weekScore.result(),
+                weekIssues,
                 daily);
+    }
+
+    /** 하루치 집계용 */
+    private static final class DayAccumulator {
+        long focusSeconds;
+        long warnings;
+        final ScoreAverage score = new ScoreAverage();
+    }
+
+    /** 집중 시간으로 가중평균한 자세 점수. 점수가 있는 세션이 없으면 null */
+    static final class ScoreAverage {
+        private long weightedSum;
+        private long weight;
+
+        void add(Integer score, int focusSeconds) {
+            if (score == null || focusSeconds <= 0) {
+                return;
+            }
+            weightedSum += (long) score * focusSeconds;
+            weight += focusSeconds;
+        }
+
+        Integer result() {
+            return weight == 0 ? null : (int) Math.round((double) weightedSum / weight);
+        }
     }
 
     public List<RankingResponse> memberRanking(RankingPeriod period, int limit) {
