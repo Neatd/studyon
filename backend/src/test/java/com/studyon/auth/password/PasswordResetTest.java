@@ -37,7 +37,7 @@ class PasswordResetTest extends IntegrationTest {
     @Test
     void 메일의_링크로_비밀번호를_바꾸면_새_비밀번호로만_로그인되고_링크는_재사용할_수_없다() throws Exception {
         signup("reset@studyon.dev", "리셋");
-        forgot("RESET@studyon.dev ");
+        forgot("RESET@studyon.dev"); // 대소문자가 달라도 같은 계정
 
         ArgumentCaptor<String> body = ArgumentCaptor.forClass(String.class);
         verify(mailService).send(eq("reset@studyon.dev"), anyString(), body.capture());

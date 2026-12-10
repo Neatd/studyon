@@ -52,7 +52,7 @@ class SubjectApiTest extends IntegrationTest {
     @Test
     void 같은_이름의_과목은_만들_수_없고_남의_과목으로는_기록할_수_없다() throws Exception {
         String owner = bearerOf("owner@studyon.dev", "주인");
-        String other = bearerOf("other@studyon.dev", "남");
+        String other = bearerOf("other@studyon.dev", "남남");
         long subject = createSubject(owner, "수학", "#10b981");
 
         mockMvc.perform(post("/api/subjects").header("Authorization", owner)
@@ -93,7 +93,7 @@ class SubjectApiTest extends IntegrationTest {
 
     @Test
     void 과목_색상_형식을_검증한다() throws Exception {
-        String bearer = bearerOf("color@studyon.dev", "색");
+        String bearer = bearerOf("color@studyon.dev", "색상");
         mockMvc.perform(post("/api/subjects").header("Authorization", bearer)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"name\":\"영어\",\"color\":\"red\"}"))
