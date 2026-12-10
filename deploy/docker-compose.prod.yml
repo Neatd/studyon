@@ -1,0 +1,98 @@
+# Production stack on one AWS Lightsail instance (2GB): MySQL + backend + frontend + LiveKit + Caddy (HTTPS).
+# Copied to /opt/studyon by the deploy workflow. Secrets live in /opt/studyon/.env (never in git).
+#
+# Memory budget (2GB + 2GB swap): backend ≤ 700MB, mysql ≈ 300–400MB, livekit ≈ 100–200MB,
+# frontend(nginx) ≈ 20MB, caddy ≈ 30MB, OS for the rest.
+services:
+  mysql:
+    image: mysql:8.4
+    restart: unless-stopped
+    environment:
+      MYSQL_DATABASE: studyon
+      MYSQL_USER: studyon
+      MYSQL_PASSWORD: ${DB_PASSWORD:?set DB_PASSWORD in .env}
+      MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:?set DB_ROOT_PASSWORD in .env}
+      TZ: Asia/Seoul
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_unicode_ci
+      - --innodb-buffer-pool-size=128M   # 작은 서버에 맞춰 메모리 사용량 축소
+      - --performance-schema=OFF
+      - --max-connections=40
+      - --disable-log-bin                # 복제를 안 하므로 바이너리 로그 끔 (디스크 절약)
+    volumes:
+      - mysql-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+    # 외부에 포트를 열지 않음: 같은 네트워크의 backend 만 접속 가능
+
+  backend:
+    image: ${BACKEND_IMAGE}
+    restart: unless-stopped
+    environment:
+      SPRING_PROFILES_ACTIVE: prod
+      DB_URL: jdbc:mysql://mysql:3306/studyon?serverTimezone=Asia/Seoul&characterEncoding=UTF-8&allowPublicKeyRetrieval=true
+      DB_USERNAME: studyon
+      DB_PASSWORD: ${DB_PASSWORD}
+      JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET in .env}
+      COOKIE_SECURE: "true"                       # HTTPS 에서만 refresh 쿠키 전송
+      CORS_ALLOWED_ORIGINS: https://${DOMAIN}
+      LIVEKIT_URL: wss://livekit.${DOMAIN}         # 브라우저가 접속할 화상 서버 주소
+      LIVEKIT_API_KEY: ${LIVEKIT_API_KEY:-studyon}
+      LIVEKIT_API_SECRET: ${LIVEKIT_API_SECRET:?set LIVEKIT_API_SECRET in .env}
+    mem_limit: 700m # JVM heap = 75% of this (Dockerfile JAVA_TOOL_OPTIONS)
+    expose:
+      - "8080"
+    depends_on:
+      mysql:
+        condition: service_healthy
+    logging:
+      driver: json-file
+      options: { max-size: "20m", max-file: "5" }
+
+  frontend:
+    image: ${FRONTEND_IMAGE}
+    restart: unless-stopped
+    expose:
+      - "80"
+    depends_on:
+      - backend
+
+  # 화상 스터디 WebRTC 서버. 시그널링(7880)은 Caddy 가 wss://livekit.<DOMAIN> 으로 중계하고,
+  # 영상 데이터는 7881/tcp, 7882/udp 로 브라우저와 직접 주고받는다 (Lightsail 방화벽에서 열어야 함)
+  livekit:
+    image: livekit/livekit-server:latest
+    restart: unless-stopped
+    command: ["--config", "/etc/livekit.yaml"]
+    environment:
+      LIVEKIT_KEYS: "${LIVEKIT_API_KEY:-studyon}: ${LIVEKIT_API_SECRET}"
+    volumes:
+      - ./livekit.yaml:/etc/livekit.yaml:ro
+    ports:
+      - "7881:7881"
+      - "7882:7882/udp"
+    expose:
+      - "7880"
+    mem_limit: 300m
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      DOMAIN: ${DOMAIN:?set DOMAIN in .env}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+    depends_on:
+      - frontend
+      - livekit
+
+volumes:
+  mysql-data:
+  caddy_data:

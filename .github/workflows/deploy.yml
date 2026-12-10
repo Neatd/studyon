@@ -1,0 +1,97 @@
+name: Deploy to AWS Lightsail
+
+# CI 가 main 에서 통과하면(또는 수동 실행) 백엔드/프론트 이미지를 빌드해 GitHub Container Registry 에 올리고,
+# SSH 로 Lightsail 서버에 접속해 새 이미지로 스택을 다시 띄운 뒤 헬스 체크가 통과할 때까지 기다린다.
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: ${{ github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success' }}
+    runs-on: ubuntu-latest
+    env:
+      REGISTRY: ghcr.io/${{ github.repository_owner }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Image names
+        run: |
+          R="${REGISTRY,,}"
+          echo "BACKEND_IMAGE=$R/studyon-backend:${{ github.sha }}" >> "$GITHUB_ENV"
+          echo "FRONTEND_IMAGE=$R/studyon-frontend:${{ github.sha }}" >> "$GITHUB_ENV"
+
+      - uses: docker/setup-buildx-action@v3
+
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and push backend
+        uses: docker/build-push-action@v6
+        with:
+          context: backend
+          push: true
+          platforms: linux/amd64
+          tags: ${{ env.BACKEND_IMAGE }}
+          cache-from: type=gha,scope=backend
+          cache-to: type=gha,mode=max,scope=backend
+
+      - name: Build and push frontend
+        uses: docker/build-push-action@v6
+        with:
+          context: frontend
+          push: true
+          platforms: linux/amd64
+          tags: ${{ env.FRONTEND_IMAGE }}
+          cache-from: type=gha,scope=frontend
+          cache-to: type=gha,mode=max,scope=frontend
+
+      - name: Copy deploy files to the server
+        uses: appleboy/scp-action@v0.1.7
+        with:
+          host: ${{ secrets.SERVER_HOST }}
+          username: ${{ secrets.SERVER_USER }}
+          key: ${{ secrets.SERVER_SSH_KEY }}
+          source: "deploy/docker-compose.prod.yml,deploy/Caddyfile,deploy/livekit.yaml,deploy/backup.sh"
+          target: /opt/studyon
+          strip_components: 1
+
+      - name: Restart on the server
+        uses: appleboy/ssh-action@v1.2.0
+        with:
+          host: ${{ secrets.SERVER_HOST }}
+          username: ${{ secrets.SERVER_USER }}
+          key: ${{ secrets.SERVER_SSH_KEY }}
+          envs: BACKEND_IMAGE,FRONTEND_IMAGE
+          script: |
+            set -e
+            cd /opt/studyon
+            echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+            set_env() { grep -q "^$1=" .env && sed -i "s|^$1=.*|$1=$2|" .env || echo "$1=$2" >> .env; }
+            set_env BACKEND_IMAGE "$BACKEND_IMAGE"
+            set_env FRONTEND_IMAGE "$FRONTEND_IMAGE"
+            chmod +x backup.sh
+            docker compose --env-file .env -f docker-compose.prod.yml pull backend frontend
+            docker compose --env-file .env -f docker-compose.prod.yml up -d
+            docker image prune -f
+            # 백엔드 헬스 체크가 UP 이 될 때까지 대기 (Flyway 마이그레이션 포함)
+            for i in $(seq 1 36); do
+              if docker compose -f docker-compose.prod.yml exec -T backend wget -qO- http://localhost:8080/actuator/health 2>/dev/null | grep -q UP; then
+                echo "healthy"; exit 0; fi
+              sleep 5
+            done
+            echo "backend did not become healthy"; docker compose -f docker-compose.prod.yml logs --tail=100 backend; exit 1

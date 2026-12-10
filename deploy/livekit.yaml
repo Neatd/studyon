@@ -1,0 +1,10 @@
+# LiveKit 서버 설정 (API 키/시크릿은 환경변수 LIVEKIT_KEYS 로 주입)
+port: 7880
+bind_addresses:
+  - 0.0.0.0
+rtc:
+  tcp_port: 7881
+  udp_port: 7882          # 모든 영상 트래픽을 UDP 포트 하나로 처리
+  use_external_ip: true   # STUN 으로 서버의 공인 IP 를 찾아 브라우저에 알려줌
+logging:
+  level: info

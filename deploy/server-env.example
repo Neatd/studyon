@@ -1,0 +1,13 @@
+# 서버의 /opt/studyon/.env 에 넣을 값 (가이드 2단계의 cat 명령으로 자동 생성 가능) (Git 에 절대 올리지 않음)
+# 아래 openssl 명령으로 랜덤 값을 만들어 채우세요. 꺾쇠괄호 < > 는 넣지 않습니다.
+
+# 고정 IP 의 점(.)을 대시(-)로 바꾼 sslip.io 주소, 또는 내 도메인
+DOMAIN=1-2-3-4.sslip.io
+
+DB_PASSWORD=        # openssl rand -hex 16
+DB_ROOT_PASSWORD=   # openssl rand -hex 16
+JWT_SECRET=         # openssl rand -base64 48
+LIVEKIT_API_KEY=studyon
+LIVEKIT_API_SECRET= # openssl rand -hex 32
+
+# BACKEND_IMAGE / FRONTEND_IMAGE 는 배포 워크플로가 자동으로 채웁니다.

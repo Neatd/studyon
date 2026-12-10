@@ -1,0 +1,16 @@
+# HTTPS 인증서는 Caddy 가 Let's Encrypt 에서 자동으로 받는다.
+# 카메라(getUserMedia)는 HTTPS 에서만 동작하므로 반드시 https 로 서빙해야 한다.
+
+{$DOMAIN} {
+	encode gzip
+	# 운영 엔드포인트는 외부에 노출하지 않는다 (서버 안에서 docker compose exec 로 확인)
+	@internal path /actuator* /api/actuator*
+	respond @internal 404
+	# 프론트(nginx)가 정적 파일을 서빙하고 /api 는 backend 로 넘긴다
+	reverse_proxy frontend:80
+}
+
+# 화상 서버 시그널링 (WebSocket)
+livekit.{$DOMAIN} {
+	reverse_proxy livekit:7880
+}

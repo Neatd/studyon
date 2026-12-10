@@ -24,7 +24,7 @@ services:
     build: ./backend
     environment:
       SPRING_PROFILES_ACTIVE: prod
-      DB_URL: jdbc:mysql://mysql:3306/studyon?serverTimezone=Asia/Seoul&characterEncoding=UTF-8
+      DB_URL: jdbc:mysql://mysql:3306/studyon?serverTimezone=Asia/Seoul&characterEncoding=UTF-8&allowPublicKeyRetrieval=true
       DB_USERNAME: studyon
       DB_PASSWORD: ${DB_PASSWORD}
       JWT_SECRET: ${JWT_SECRET:?JWT_SECRET 를 .env 에 설정하세요}

@@ -26,7 +26,7 @@
 | Database | MySQL 8.4 (운영), H2 (로컬 실행 · 테스트) |
 | Frontend | React 19, TypeScript 7, Vite 8, TanStack Query v5, Zustand, React Router, React Hook Form + Zod, Tailwind CSS v4 |
 | Realtime / AI | LiveKit (WebRTC SFU), MediaPipe Tasks Vision (Pose Landmarker) |
-| Infra / DevOps | Docker, Docker Compose, Nginx, GitHub Actions |
+| Infra / DevOps | AWS Lightsail, Docker, Docker Compose, Caddy(HTTPS), Nginx, GitHub Actions (CI/CD), GHCR |
 | Test | JUnit 5, MockMvc 통합 테스트, Vitest |
 
 ## 아키텍처
@@ -230,11 +230,16 @@ docker compose up --build
 # → http://localhost:3000
 ```
 
+### 3) AWS 배포 (Lightsail + GitHub Actions)
+
+`main` 에 푸시하면 CI 통과 후 백엔드/프론트 이미지를 GHCR 에 올리고, Lightsail 서버에서 Docker Compose(MySQL · Spring Boot · Nginx · LiveKit · Caddy HTTPS)로 자동 배포합니다.
+처음 설정하는 순서는 [docs/DEPLOY_AWS.md](docs/DEPLOY_AWS.md) 를 참고하세요.
+
 ### 테스트
 
 ```bash
-cd backend && ./gradlew test     # 통합 테스트(MockMvc + H2 + Flyway) + 도메인 단위 테스트
-cd frontend && npm test          # 자세 판정 로직 단위 테스트
+(cd backend && ./gradlew test)   # 통합 테스트(MockMvc + H2 + Flyway) + 도메인 단위 테스트
+(cd frontend && npm test)        # 자세 판정 로직 단위 테스트
 ```
 
 GitHub Actions 가 push / PR 마다 백엔드 테스트와 프론트엔드 lint · test · build 를 실행합니다.
