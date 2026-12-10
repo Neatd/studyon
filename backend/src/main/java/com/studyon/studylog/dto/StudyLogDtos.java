@@ -78,6 +78,21 @@ public final class StudyLogDtos {
     ) {
     }
 
+    /** 잔디 캘린더 한 칸. level 0~4 = 목표 대비 학습량 (0: 안 함, 4: 목표 달성) */
+    public record HeatmapDay(LocalDate date, long focusSeconds, int level) {
+    }
+
+    public record GoalStatus(
+            int dailyGoalMinutes,
+            long todayFocusSeconds,
+            int todayGoalPercent,
+            int currentStreak,
+            int longestStreak,
+            int goalAchievedDaysThisWeek,
+            List<HeatmapDay> heatmap
+    ) {
+    }
+
     public enum RankingPeriod {
         DAY(0), WEEK(6), MONTH(29);
 

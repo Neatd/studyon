@@ -4,6 +4,7 @@ import type {
   Category,
   CategoryCode,
   FeedItem,
+  GoalStatus,
   Member,
   Page,
   PostDetail,
@@ -35,6 +36,7 @@ export const keys = {
   post: (id: number) => ['posts', id] as const,
   feed: ['posts', 'feed'] as const,
   logSummary: ['study-logs', 'summary'] as const,
+  goalStatus: ['study-logs', 'goal-status'] as const,
   myLogs: (page: number) => ['study-logs', 'me', page] as const,
   ranking: (type: 'members' | 'studies', period: RankingPeriod) => ['rankings', type, period] as const,
 }
@@ -102,6 +104,11 @@ export const feedQuery = queryOptions({
 export const logSummaryQuery = queryOptions({
   queryKey: keys.logSummary,
   queryFn: async () => (await api.get<StudyLogSummary>('/study-logs/me/summary')).data,
+})
+
+export const goalStatusQuery = queryOptions({
+  queryKey: keys.goalStatus,
+  queryFn: async () => (await api.get<GoalStatus>('/study-logs/me/goal-status')).data,
 })
 
 export const myLogsQuery = (page = 0) =>

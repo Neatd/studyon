@@ -37,6 +37,7 @@ export interface Member {
   email: string
   nickname: string
   interests: CategoryCode[]
+  dailyGoalMinutes: number
 }
 
 export interface TokenResponse {
@@ -145,4 +146,15 @@ export interface VideoToken {
   serverUrl: string
   roomName: string
   token: string
+}
+
+export interface GoalStatus {
+  dailyGoalMinutes: number
+  todayFocusSeconds: number
+  todayGoalPercent: number
+  currentStreak: number
+  longestStreak: number
+  goalAchievedDaysThisWeek: number
+  /** 최근 12주(84일), 오래된 날부터. level 0~4 = 목표 대비 학습량 */
+  heatmap: { date: string; focusSeconds: number; level: 0 | 1 | 2 | 3 | 4 }[]
 }

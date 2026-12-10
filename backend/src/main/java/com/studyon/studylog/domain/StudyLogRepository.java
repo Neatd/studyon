@@ -18,6 +18,14 @@ public interface StudyLogRepository extends JpaRepository<StudyLog, Long> {
 
     List<StudyLog> findByMemberIdAndStartedAtGreaterThanEqual(Long memberId, LocalDateTime from);
 
+    /** 엔티티 전체가 아니라 필요한 두 컬럼만 조회 (최근 12주처럼 기간이 길 때 메모리 절약) */
+    @Query("""
+            select new com.studyon.studylog.domain.LogTime(l.startedAt, l.focusSeconds)
+            from StudyLog l
+            where l.member.id = :memberId and l.startedAt >= :from
+            """)
+    List<LogTime> findLogTimes(@Param("memberId") Long memberId, @Param("from") LocalDateTime from);
+
     @Query("""
             select new com.studyon.studylog.domain.StudyLogTotals(
                 coalesce(sum(l.focusSeconds), 0L), coalesce(sum(l.postureWarnings), 0L), count(l))

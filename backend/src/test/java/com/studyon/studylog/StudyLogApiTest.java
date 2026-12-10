@@ -9,6 +9,7 @@ import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -64,6 +65,39 @@ class StudyLogApiTest extends IntegrationTest {
 
         mockMvc.perform(get("/api/study-logs/me").header("Authorization", bearer))
                 .andExpect(jsonPath("$.content[0].postureScore").exists());
+    }
+
+    @Test
+    @DisplayName("목표 시간을 정하고 그만큼 공부하면 달성률 100%, 연속 학습일 1, 잔디 12주(84칸)")
+    void goalAndStreak() throws Exception {
+        String bearer = bearerOf("goal@test.com", "목표왕");
+        mockMvc.perform(patch("/api/members/me/goal")
+                        .header("Authorization", bearer)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"dailyGoalMinutes\":30}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.dailyGoalMinutes").value(30));
+
+        Instant end = Instant.now().truncatedTo(ChronoUnit.SECONDS);
+        saveLog(bearer, end.minus(31, ChronoUnit.MINUTES), end, 1800, 0, 100, "{}");
+
+        mockMvc.perform(get("/api/study-logs/me/goal-status").header("Authorization", bearer))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.todayGoalPercent").value(100))
+                .andExpect(jsonPath("$.currentStreak").value(1))
+                .andExpect(jsonPath("$.heatmap.length()").value(84))
+                .andExpect(jsonPath("$.heatmap[83].level").value(4));
+    }
+
+    @Test
+    @DisplayName("목표 시간은 10분 ~ 12시간만 허용")
+    void rejectInvalidGoal() throws Exception {
+        String bearer = bearerOf("badgoal@test.com", "목표");
+        mockMvc.perform(patch("/api/members/me/goal")
+                        .header("Authorization", bearer)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"dailyGoalMinutes\":5}"))
+                .andExpect(status().isBadRequest());
     }
 
     @Test

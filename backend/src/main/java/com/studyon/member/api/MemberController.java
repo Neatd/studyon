@@ -3,6 +3,7 @@ package com.studyon.member.api;
 import com.studyon.global.security.LoginMember;
 import com.studyon.member.dto.MemberDtos.ChangePasswordRequest;
 import com.studyon.member.dto.MemberDtos.MemberResponse;
+import com.studyon.member.dto.MemberDtos.UpdateGoalRequest;
 import com.studyon.member.dto.MemberDtos.UpdateProfileRequest;
 import com.studyon.member.service.MemberService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -36,6 +37,12 @@ public class MemberController {
     @PatchMapping
     public MemberResponse updateProfile(@LoginMember Long memberId, @Valid @RequestBody UpdateProfileRequest request) {
         return memberService.updateProfile(memberId, request);
+    }
+
+    @Operation(summary = "하루 목표 집중 시간 변경 (분)")
+    @PatchMapping("/goal")
+    public MemberResponse updateGoal(@LoginMember Long memberId, @Valid @RequestBody UpdateGoalRequest request) {
+        return memberService.updateGoal(memberId, request);
     }
 
     @Operation(summary = "비밀번호 변경", description = "변경하면 다른 기기의 로그인이 모두 해제된다.")

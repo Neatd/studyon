@@ -3,6 +3,7 @@ import { Link } from 'react-router'
 import { feedQuery, logSummaryQuery, myStudiesQuery, recruitingQuery } from '@/api/queries'
 import type { StudyLogSummary } from '@/api/types'
 import { StudyCard } from '@/components/StudyCard'
+import { GoalCard } from '@/features/goal/GoalCard'
 import { PostureReport } from '@/features/posture/PostureReport'
 import { Card, EmptyState, LinkButton, PageLoader } from '@/components/ui'
 import { formatDateTime, formatDuration, weekdayLabel } from '@/lib/format'
@@ -69,7 +70,10 @@ function Dashboard() {
           </div>
           <LinkButton to="/focus">집중 모드 시작</LinkButton>
         </div>
-        <div className="mt-5 grid grid-cols-2 gap-4 lg:grid-cols-4">
+        <div className="mt-5">
+          <GoalCard />
+        </div>
+        <div className="mt-4 grid grid-cols-2 gap-4 lg:grid-cols-4">
           <StatCard label="오늘 집중 시간" value={formatDuration(summary.data?.todayFocusSeconds ?? 0)} />
           <StatCard
             label="오늘 자세 점수"

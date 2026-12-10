@@ -2,7 +2,10 @@ package com.studyon.member.dto;
 
 import com.studyon.member.domain.Category;
 import com.studyon.member.domain.Member;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 
 import java.util.Set;
@@ -20,11 +23,18 @@ public final class MemberDtos {
             Long id,
             String email,
             String nickname,
-            Set<Category> interests
+            Set<Category> interests,
+            int dailyGoalMinutes
     ) {
         public static MemberResponse from(Member member) {
-            return new MemberResponse(member.getId(), member.getEmail(), member.getNickname(), Set.copyOf(member.getInterests()));
+            return new MemberResponse(member.getId(), member.getEmail(), member.getNickname(),
+                    Set.copyOf(member.getInterests()), member.getDailyGoalMinutes());
         }
+    }
+
+    public record UpdateGoalRequest(
+            @NotNull @Min(Member.MIN_DAILY_GOAL_MINUTES) @Max(Member.MAX_DAILY_GOAL_MINUTES) Integer dailyGoalMinutes
+    ) {
     }
 
     public record UpdateProfileRequest(

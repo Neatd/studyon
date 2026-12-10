@@ -7,6 +7,7 @@ import com.studyon.member.domain.Member;
 import com.studyon.member.domain.MemberRepository;
 import com.studyon.member.dto.MemberDtos.ChangePasswordRequest;
 import com.studyon.member.dto.MemberDtos.MemberResponse;
+import com.studyon.member.dto.MemberDtos.UpdateGoalRequest;
 import com.studyon.member.dto.MemberDtos.UpdateProfileRequest;
 import com.studyon.post.domain.PostRepository;
 import com.studyon.study.domain.Study;
@@ -41,6 +42,13 @@ public class MemberService {
     public MemberResponse updateProfile(Long memberId, UpdateProfileRequest request) {
         Member member = getMember(memberId);
         member.changeProfile(request.nickname().trim(), request.interests());
+        return MemberResponse.from(member);
+    }
+
+    @Transactional
+    public MemberResponse updateGoal(Long memberId, UpdateGoalRequest request) {
+        Member member = getMember(memberId);
+        member.changeDailyGoal(request.dailyGoalMinutes());
         return MemberResponse.from(member);
     }
 

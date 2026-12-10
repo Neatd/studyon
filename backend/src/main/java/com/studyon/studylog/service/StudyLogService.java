@@ -3,15 +3,19 @@ package com.studyon.studylog.service;
 import com.studyon.global.common.PageResponse;
 import com.studyon.global.error.BusinessException;
 import com.studyon.global.error.ErrorCode;
+import com.studyon.member.domain.Member;
 import com.studyon.member.domain.MemberRepository;
 import com.studyon.study.domain.Study;
 import com.studyon.study.service.StudyAccess;
+import com.studyon.studylog.domain.LogTime;
 import com.studyon.studylog.domain.PostureIssue;
 import com.studyon.studylog.domain.StudyLog;
 import com.studyon.studylog.domain.StudyLogRepository;
 import com.studyon.studylog.domain.StudyLogTotals;
 import com.studyon.studylog.dto.StudyLogDtos.CreateStudyLogRequest;
 import com.studyon.studylog.dto.StudyLogDtos.DailyFocus;
+import com.studyon.studylog.dto.StudyLogDtos.GoalStatus;
+import com.studyon.studylog.dto.StudyLogDtos.HeatmapDay;
 import com.studyon.studylog.dto.StudyLogDtos.IssueCount;
 import com.studyon.studylog.dto.StudyLogDtos.RankingPeriod;
 import com.studyon.studylog.dto.StudyLogDtos.RankingResponse;
@@ -43,6 +47,9 @@ public class StudyLogService {
     private static final Duration MAX_SESSION = Duration.ofHours(24);
     private static final Duration CLOCK_SKEW = Duration.ofMinutes(5);
     private static final int SUMMARY_DAYS = 7;
+    private static final int HEATMAP_DAYS = 84; // 12주
+    /** 이만큼 이상 공부한 날을 '학습한 날'로 센다 */
+    private static final long STREAK_MIN_SECONDS = 10 * 60;
 
     private final StudyLogRepository studyLogRepository;
     private final MemberRepository memberRepository;
@@ -157,6 +164,51 @@ public class StudyLogService {
         Integer result() {
             return weight == 0 ? null : (int) Math.round((double) weightedSum / weight);
         }
+    }
+
+    /**
+     * 학습 목표 달성률 + 연속 학습일 + 최근 12주 잔디 캘린더
+     */
+    public GoalStatus goalStatus(Long memberId) {
+        Member member = memberRepository.findById(memberId)
+                .orElseThrow(() -> new BusinessException(ErrorCode.MEMBER_NOT_FOUND));
+        long goalSeconds = member.getDailyGoalMinutes() * 60L;
+        LocalDate today = LocalDate.now(clock);
+        LocalDate from = today.minusDays(HEATMAP_DAYS - 1L);
+
+        Map<LocalDate, Long> secondsByDay = new TreeMap<>();
+        for (LogTime row : studyLogRepository.findLogTimes(memberId, from.atStartOfDay())) {
+            secondsByDay.merge(row.startedAt().toLocalDate(), row.focusSeconds().longValue(), Long::sum);
+        }
+
+        List<HeatmapDay> heatmap = new ArrayList<>();
+        int achievedThisWeek = 0;
+        for (LocalDate d = from; !d.isAfter(today); d = d.plusDays(1)) {
+            long seconds = secondsByDay.getOrDefault(d, 0L);
+            heatmap.add(new HeatmapDay(d, seconds, heatLevel(seconds, goalSeconds)));
+            if (!d.isBefore(today.minusDays(6)) && seconds >= goalSeconds) {
+                achievedThisWeek++;
+            }
+        }
+
+        StreakCalculator.Streak streak = StreakCalculator.calculate(secondsByDay, from, today, STREAK_MIN_SECONDS);
+        long todaySeconds = secondsByDay.getOrDefault(today, 0L);
+        return new GoalStatus(
+                member.getDailyGoalMinutes(),
+                todaySeconds,
+                (int) Math.min(999, todaySeconds * 100 / goalSeconds),
+                streak.current(),
+                streak.longest(),
+                achievedThisWeek,
+                heatmap);
+    }
+
+    private static int heatLevel(long seconds, long goalSeconds) {
+        if (seconds <= 0) return 0;
+        if (seconds >= goalSeconds) return 4;
+        if (seconds * 2 >= goalSeconds) return 3;
+        if (seconds * 4 >= goalSeconds) return 2;
+        return 1;
     }
 
     public List<RankingResponse> memberRanking(RankingPeriod period, int limit) {

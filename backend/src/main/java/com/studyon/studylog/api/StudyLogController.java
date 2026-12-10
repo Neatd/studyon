@@ -4,6 +4,7 @@ import com.studyon.global.common.PageResponse;
 import com.studyon.global.common.Pages;
 import com.studyon.global.security.LoginMember;
 import com.studyon.studylog.dto.StudyLogDtos.CreateStudyLogRequest;
+import com.studyon.studylog.dto.StudyLogDtos.GoalStatus;
 import com.studyon.studylog.dto.StudyLogDtos.RankingPeriod;
 import com.studyon.studylog.dto.StudyLogDtos.RankingResponse;
 import com.studyon.studylog.dto.StudyLogDtos.StudyLogResponse;
@@ -51,6 +52,12 @@ public class StudyLogController {
     @GetMapping("/study-logs/me/summary")
     public StudyLogSummary summary(@LoginMember Long memberId) {
         return studyLogService.summary(memberId);
+    }
+
+    @Operation(summary = "학습 목표 달성률 · 연속 학습일 · 최근 12주 잔디")
+    @GetMapping("/study-logs/me/goal-status")
+    public GoalStatus goalStatus(@LoginMember Long memberId) {
+        return studyLogService.goalStatus(memberId);
     }
 
     @Operation(summary = "회원 집중 시간 랭킹", description = "period: DAY | WEEK | MONTH")

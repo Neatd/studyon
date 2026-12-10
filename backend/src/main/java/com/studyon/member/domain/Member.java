@@ -26,6 +26,10 @@ import java.util.Set;
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class Member extends BaseTimeEntity {
 
+    public static final int DEFAULT_DAILY_GOAL_MINUTES = 120;
+    public static final int MIN_DAILY_GOAL_MINUTES = 10;
+    public static final int MAX_DAILY_GOAL_MINUTES = 720;
+
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
@@ -39,6 +43,10 @@ public class Member extends BaseTimeEntity {
 
     @Column(nullable = false, length = 30)
     private String nickname;
+
+    /** 하루 목표 집중 시간(분) */
+    @Column(name = "daily_goal_minutes", nullable = false)
+    private int dailyGoalMinutes = DEFAULT_DAILY_GOAL_MINUTES;
 
     @ElementCollection
     @CollectionTable(name = "member_interests", joinColumns = @JoinColumn(name = "member_id"))
@@ -56,6 +64,13 @@ public class Member extends BaseTimeEntity {
     public void changeProfile(String nickname, Set<Category> interests) {
         this.nickname = nickname;
         changeInterests(interests);
+    }
+
+    public void changeDailyGoal(int minutes) {
+        if (minutes < MIN_DAILY_GOAL_MINUTES || minutes > MAX_DAILY_GOAL_MINUTES) {
+            throw new IllegalArgumentException("목표 시간은 10분 ~ 12시간 사이여야 합니다.");
+        }
+        this.dailyGoalMinutes = minutes;
     }
 
     public void changePassword(String encodedPassword) {

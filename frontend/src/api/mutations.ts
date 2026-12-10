@@ -61,6 +61,20 @@ export function useUpdateProfile() {
   })
 }
 
+export function useUpdateGoal() {
+  const setMember = useAuthStore((s) => s.setMember)
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async (dailyGoalMinutes: number) =>
+      (await api.patch<Member>('/members/me/goal', { dailyGoalMinutes })).data,
+    onSuccess: (member) => {
+      setMember(member)
+      queryClient.setQueryData(keys.me, member)
+      return queryClient.invalidateQueries({ queryKey: keys.goalStatus })
+    },
+  })
+}
+
 export function useChangePassword() {
   return useMutation({
     mutationFn: async (body: { currentPassword: string; newPassword: string }) => {
