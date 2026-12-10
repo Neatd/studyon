@@ -68,11 +68,14 @@ test('비밀번호를 잊으면 메일로 받은 링크에서 새 비밀번호�
   await mockApi(page)
   await page.goto('/login')
   await page.getByRole('link', { name: '비밀번호를 잊으셨나요?' }).click()
+  // 화면 전환(지연 로딩)이 끝나기 전에 로그인 화면의 이메일 칸을 채우지 않도록 먼저 기다린다
+  await expect(page.getByRole('heading', { name: '비밀번호 찾기' })).toBeVisible()
   await page.getByLabel('이메일').fill('tester@studyon.dev')
   await page.getByRole('button', { name: '재설정 링크 받기' }).click()
   await expect(page.getByText('비밀번호 재설정 링크')).toBeVisible()
 
   await page.goto('/reset-password?token=abc')
+  await expect(page.getByRole('heading', { name: '새 비밀번호 설정' })).toBeVisible()
   await page.getByLabel('새 비밀번호', { exact: true }).fill('newPassword5678')
   await page.getByLabel('새 비밀번호 확인').fill('newPassword5678')
   await page.getByRole('button', { name: '비밀번호 변경' }).click()

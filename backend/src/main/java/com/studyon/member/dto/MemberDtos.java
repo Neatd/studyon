@@ -44,7 +44,7 @@ public final class MemberDtos {
             @NotNull @AssertTrue(message = "이용약관에 동의해주세요.") Boolean agreeTerms,
             @NotNull @AssertTrue(message = "개인정보 처리방침에 동의해주세요.") Boolean agreePrivacy,
             @NotNull @AssertTrue(message = "만 14세 이상만 가입할 수 있어요.") Boolean ageOver14,
-            boolean agreeMarketing
+            Boolean agreeMarketing
     ) {
     }
 

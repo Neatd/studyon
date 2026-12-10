@@ -61,7 +61,7 @@ public class MemberService {
     @Transactional
     public MemberResponse consent(Long memberId, ConsentRequest request) {
         Member member = getMember(memberId);
-        member.agreeTerms(Terms.CURRENT_VERSION, LocalDateTime.now(clock), request.agreeMarketing());
+        member.agreeTerms(Terms.CURRENT_VERSION, LocalDateTime.now(clock), Boolean.TRUE.equals(request.agreeMarketing()));
         return MemberResponse.from(member);
     }
 

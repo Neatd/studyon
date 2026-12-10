@@ -42,7 +42,7 @@ public class AuthService {
             throw new BusinessException(ErrorCode.DUPLICATE_EMAIL);
         }
         Member member = new Member(email, passwordEncoder.encode(request.password()), request.nickname().trim(), request.interests());
-        member.agreeTerms(Terms.CURRENT_VERSION, LocalDateTime.now(clock), request.agreeMarketing());
+        member.agreeTerms(Terms.CURRENT_VERSION, LocalDateTime.now(clock), Boolean.TRUE.equals(request.agreeMarketing()));
         return MemberResponse.from(memberRepository.save(member));
     }
 
