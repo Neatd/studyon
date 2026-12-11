@@ -4,6 +4,9 @@
 
 2023년 캡스톤디자인 팀 프로젝트([2023Capstone-Team4](https://github.com/2023Capstone-Team4))에서 **백엔드를 맡았던 프로젝트를 혼자 풀스택으로 다시 설계·구현**했습니다.
 원본 코드에서 프론트엔드와 연결되지 않던 원인을 분석하고, 인증·동시성·보안·배포까지 실서비스 수준으로 개선하는 것을 목표로 했습니다.
+이후 **실제 사용자를 받는 서비스**를 가정해 가입 동의·비밀번호 찾기·온보딩·추천·초대·알림·신고/운영자 화면을 더하고, **학습 기록 60만 건**으로 성능을 측정했습니다.
+
+**🔗 데모: https://16-178-197-143.sslip.io** (데모 계정 `demo@studyon.dev` / `password1234`)
 
 
 ## 주요 기능
@@ -18,7 +21,13 @@
 | ⏱️ 학습 기록 | 집중 타이머(일시정지 제외), **세션 자세 점수**, 자세 문제별 횟수, 50분 휴식 알림, 오늘/7일 통계와 자세 리포트 |
 | 🎯 목표 · 연속 학습 | 하루 목표 시간과 달성률, 🔥 연속 학습일, 12주 잔디 캘린더 |
 | 🤖 AI 학습 코치 | 최근 7일 기록을 **Gemini** 가 분석한 주간 리포트 (출력 검증 + 실패 시 규칙 기반 대체, 하루 횟수 제한) |
-| 🏆 랭킹 | 일/주/월 개인·스터디 집중 시간 랭킹 (DB 집계) |
+| 📖 과목 · 시험 D-day | 집중 세션마다 과목 지정, 최근 7/30일 과목별 공부 시간·비율, 시험 D-day 카드 |
+| 🏆 랭킹 | 일/주/월 개인·스터디 집중 시간 랭킹 (2단계 집계 + 커버링 인덱스 + 60초 캐시, [성능 측정](docs/PERFORMANCE.md)) |
+| 👥 스터디 진행 현황 | 스터디장이 정한 1인 주간 목표, 멤버별 이번 주 공부 시간·달성률·지금 공부 중 |
+| 🧭 온보딩 · 추천 · 초대 | 가입 직후 3단계 온보딩, 관심 분야 + 최근 활동량 기반 스터디 추천(추천 이유 표시), 초대 링크(코드 재발급) |
+| 🔔 알림 · 접속 현황 | 스터디 가입·새 글·목표 달성·연속 학습 알림, "지금 N명 공부 중" |
+| 🛡️ 신고 · 운영자 | 글·스터디 신고(3명 신고 시 자동 숨김), 운영자 지표(가입·활성·학습)와 신고 처리 화면 |
+| ✉️ 계정 | 약관·개인정보 동의(버전 관리), 비밀번호 재설정 메일(SMTP 미설정 시 로그로 대체), PWA 설치 |
 
 ## 기술 스택
 
@@ -29,8 +38,9 @@
 | Frontend | React 19, TypeScript 7, Vite 8, TanStack Query v5, Zustand, React Router, React Hook Form + Zod, Tailwind CSS v4 |
 | Realtime / AI | LiveKit (WebRTC SFU), MediaPipe Tasks Vision (Pose Landmarker), Gemini API (REST 직접 호출) |
 | 관측성 / 보안 | Micrometer + Prometheus 지표, ECS JSON 로그 + requestId, IP별 요청 수 제한, OAuth2 Client (Google·Kakao) |
+| 성능 | Caffeine 캐시, 커버링 인덱스, JDBC 배치 대량 데이터 생성, k6 |
 | Infra / DevOps | AWS Lightsail, Docker, Docker Compose, Caddy(HTTPS), Nginx, GitHub Actions (CI/CD), GHCR |
-| Test | JUnit 5 + MockMvc 통합 테스트, **Testcontainers(MySQL) 동시성 테스트**, Vitest 단위 테스트, **Playwright E2E** |
+| Test | JUnit 5 + MockMvc 통합 테스트, **Testcontainers(MySQL) 동시성 테스트·성능 측정**, Vitest 단위 테스트, **Playwright E2E** |
 
 ## 아키텍처
 
@@ -151,12 +161,45 @@ MediaPipe 의 코·눈·어깨 랜드마크(0~1 정규화 좌표)로 측정값 6
 </details>
 
 <details>
+<summary><b>대용량 데이터에서 랭킹 쿼리 개선 (측정 기반)</b></summary>
+
+랭킹은 비로그인 방문자도 보는 화면인데, 기간 안의 모든 학습 기록을 합산하는 가장 무거운 읽기입니다.
+
+1. **2단계 집계**: `members` 를 조인한 뒤 GROUP BY 하면 기록 수만큼 조인이 일어납니다. `study_logs` 만으로 회원별 합계 상위 20명을 먼저 구하고, 닉네임은 20건만 PK 로 조회합니다.
+2. **커버링 인덱스** `(started_at, member_id, focus_seconds)`: 기간으로 범위를 좁힌 뒤 테이블을 읽지 않고 인덱스만으로 합산합니다.
+3. **60초 캐시** (Caffeine): 1분 늦게 반영돼도 되는 화면이라 같은 요청은 메모리에서 응답합니다.
+
+실제 MySQL 8.4 에 회원 2만 · 학습 기록 60만 건을 넣고 네 가지 방식을 p50/p95 로 비교하는 테스트를 GitHub Actions(Performance 워크플로)에서 돌립니다. 바꾼 쿼리가 예전과 **같은 순위**를 내는지도 함께 검증합니다. → [docs/PERFORMANCE.md](docs/PERFORMANCE.md)
+</details>
+
+<details>
+<summary><b>알림: 도메인끼리 모르게 (이벤트)</b></summary>
+
+스터디 가입·새 글·목표 달성 서비스는 `ApplicationEventPublisher` 로 이벤트만 발행하고, 알림 모듈이 구독해 저장합니다.
+발행한 쪽 트랜잭션 안에서 동기로 처리해 원래 작업이 롤백되면 알림도 함께 롤백됩니다(유령 알림 없음).
+브라우저는 30초마다 **안 읽은 개수만** 조회하고(탭이 백그라운드면 멈춤), 목록은 종을 열 때만 불러옵니다.
+WebSocket 없이도 서버 1대에서 충분히 가볍고, 사용자가 늘면 SSE·Web Push 로 바꿀 수 있게 발행 쪽은 그대로 둡니다.
+</details>
+
+<details>
+<summary><b>1인 운영을 가정한 신고 처리</b></summary>
+
+- 같은 대상은 한 사람이 한 번만 신고(유니크 제약), 본인 글·스터디는 신고 불가
+- **서로 다른 3명**이 신고하면 운영자가 보기 전이라도 자동으로 숨김 → 운영자가 '문제없음'으로 처리하면 복구
+- 숨긴 스터디는 검색·추천·초대·가입에서 빠지지만 기존 멤버는 계속 접근, 숨긴 글은 작성자만 열람
+- 운영자는 권한 테이블 없이 `ADMIN_EMAILS` 환경변수로 지정 (코드·DB 수정 없이 변경)
+</details>
+
+<details>
 <summary><b>운영: 작은 서버를 지키는 장치</b></summary>
 
 - **요청 수 제한**: 로그인·회원가입은 IP 당 1분 10회(브루트포스 방지), 나머지 API 300회. 서버 1대라 메모리 고정 윈도우로 충분하고, 여러 대가 되면 Redis 로 옮겨야 함
 - **requestId**: 모든 응답에 `X-Request-Id`, 같은 값이 JSON 로그에 남아 사용자 문의를 로그 한 줄로 추적
 - **비즈니스 지표**: 로그인 성공/실패, 학습 기록 수와 자세 점수 분포, AI 코치 응답 시간 → `/actuator/prometheus` (외부 차단)
 - **동시성 검증**: H2 는 잠금 동작이 MySQL 과 달라서, 비관적 락이 정원 초과를 막는지 Testcontainers 로 **진짜 MySQL 8.4** 에서 10명 동시 가입을 재현해 확인
+- **"지금 N명 공부 중"**: 집중 타이머가 도는 동안 30초 heartbeat, 90초 무응답이면 제외하는 메모리 집계 (DB 쓰기 없음, Prometheus 게이지)
+- **시간에 흔들리지 않는 테스트**: 한국 시간 자정 직후 CI 에서 '오늘' 기록 테스트가 깨진 경험 → 테스트 Clock 을 항상 한낮이 되는 시간대로 주입
+- **도메인·메일 없이도 동작**: 주소는 `.env` 의 `DOMAIN` 한 줄에서 HTTPS·CORS·화상 서버·메일 링크가 모두 파생, SMTP 가 없으면 메일 내용을 로그로 대체 → [docs/EMAIL_AND_DOMAIN.md](docs/EMAIL_AND_DOMAIN.md)
 </details>
 
 ## ERD
@@ -180,6 +223,8 @@ erDiagram
         varchar nickname
         varchar provider
         int daily_goal_minutes
+        varchar terms_version
+        datetime last_login_at
     }
     studies {
         bigint id PK
@@ -188,6 +233,9 @@ erDiagram
         int max_members
         int member_count
         bigint leader_id FK
+        varchar invite_code UK
+        int weekly_goal_minutes
+        boolean hidden
     }
     study_members {
         bigint id PK
@@ -206,6 +254,7 @@ erDiagram
         bigint id PK
         bigint member_id FK
         bigint study_id FK
+        bigint subject_id FK
         datetime started_at
         int focus_seconds
         int posture_warnings
@@ -213,7 +262,43 @@ erDiagram
     }
     study_logs ||--o{ study_log_posture_issues : has
     members ||--o{ coach_reports : receives
+    members ||--o{ subjects : owns
+    subjects |o--o{ study_logs : "optional"
+    members ||--o{ exams : plans
+    members ||--o{ notifications : receives
+    members ||--o{ reports : files
+    members ||--o{ password_reset_tokens : requests
+
+    subjects {
+        bigint id PK
+        bigint member_id FK
+        varchar name
+        varchar color
+    }
+    exams {
+        bigint id PK
+        bigint member_id FK
+        varchar title
+        date exam_date
+    }
+    notifications {
+        bigint id PK
+        bigint member_id FK
+        varchar type
+        varchar title
+        datetime read_at
+    }
+    reports {
+        bigint id PK
+        bigint reporter_id FK
+        varchar target_type
+        bigint target_id
+        varchar reason
+        varchar status
+    }
 ```
+
+> 컬럼 일부만 표시했습니다. 전체 스키마는 `backend/src/main/resources/db/migration` 의 Flyway 스크립트(V1~V13)를 참고하세요.
 
 ## API
 
@@ -240,6 +325,16 @@ erDiagram
 | GET | `/api/study-logs/me/goal-status` | 목표 달성률, 연속 학습일, 12주 잔디 | ✅ |
 | POST · GET | `/api/coach/reports` · `/api/coach/reports/latest` | AI 코치 리포트 생성 / 최근 리포트 | ✅ |
 | GET | `/api/rankings/members` · `/studies` | 집중 시간 랭킹 (`period=DAY\|WEEK\|MONTH`) | - |
+| POST | `/api/auth/password/forgot` · `/reset` | 비밀번호 재설정 메일 / 새 비밀번호 설정 | - |
+| POST | `/api/members/me/consent` | 약관 동의 (소셜 가입·약관 개정 시) | ✅ |
+| GET · POST · PUT · DELETE | `/api/subjects` · `/api/subjects/stats` · `/api/exams` | 과목, 과목별 통계, 시험 D-day | ✅ |
+| GET | `/api/studies/recommended` | 추천 스터디 + 추천 이유 | ✅ |
+| POST · GET | `/api/studies/{id}/invite-code` · `/api/invites/{code}` · `/join` | 초대 코드 / 미리보기(비로그인) / 초대로 가입 | 미리보기 외 ✅ |
+| GET · PUT | `/api/studies/{id}/board` · `/weekly-goal` | 스터디 진행 현황 / 주간 목표(스터디장) | ✅ |
+| GET · POST | `/api/notifications` · `/unread-count` · `/read-all` | 알림 | ✅ |
+| GET · POST | `/api/presence` · `/heartbeat` | 지금 공부 중인 사람 수 / 공부 중 신호 | 신호만 ✅ |
+| POST | `/api/reports` | 글·스터디 신고 | ✅ |
+| GET · POST | `/api/admin/stats` · `/reports` · `/reports/{id}/resolve` | 운영 지표 / 신고 처리 | 운영자 |
 
 에러 응답 예시 (RFC 9457):
 
@@ -286,15 +381,25 @@ docker compose up --build
 `main` 에 푸시하면 CI 통과 후 백엔드/프론트 이미지를 GHCR 에 올리고, Lightsail 서버에서 Docker Compose(MySQL · Spring Boot · Nginx · LiveKit · Caddy HTTPS)로 자동 배포합니다.
 처음 설정하는 순서는 [docs/DEPLOY_AWS.md](docs/DEPLOY_AWS.md) 를 참고하세요.
 
+| 문서 | 내용 |
+|---|---|
+| [DEPLOY_AWS.md](docs/DEPLOY_AWS.md) | Lightsail 서버 생성, 비밀값, 자동 배포, 백업 |
+| [OPERATIONS.md](docs/OPERATIONS.md) | 운영자 지정, 주간 점검, 신고 처리, 지표, 비용(크레딧 종료 후), 확장할 때 바꿀 곳 |
+| [EMAIL_AND_DOMAIN.md](docs/EMAIL_AND_DOMAIN.md) | Gmail 로 0원 메일 발송, 도메인 구매·DNS·전환 체크리스트, SPF/DKIM |
+| [SOCIAL_LOGIN.md](docs/SOCIAL_LOGIN.md) | Google·Kakao 로그인 키 발급 |
+| [PERFORMANCE.md](docs/PERFORMANCE.md) | 대용량 데이터 랭킹 성능 측정 방법과 결과, k6 부하 테스트 |
+
 ### 테스트
 
 ```bash
-(cd backend && ./gradlew test)   # 통합(MockMvc + H2 + Flyway) + 단위 + Testcontainers(MySQL, Docker 필요) — 43개
-(cd frontend && npm test)        # 자세 판정 규칙 단위 테스트 — 13개
-(cd frontend && npm run test:e2e) # Playwright E2E (프로덕션 빌드 + API mock) — 4개
+(cd backend && ./gradlew test)     # 통합(MockMvc + H2 + Flyway) + 단위 + Testcontainers(MySQL, Docker 필요) — 71개
+(cd backend && ./gradlew perfTest) # 대용량 성능 측정 (MySQL 에 기록 60만 건, Docker 필요) → build/perf/RESULTS.md
+(cd frontend && npm test)          # 자세 판정 규칙 등 단위 테스트 — 16개
+(cd frontend && npm run test:e2e)  # Playwright E2E (프로덕션 빌드 + API mock) — 14개
 ```
 
 GitHub Actions 가 push / PR 마다 백엔드 테스트와 프론트엔드 lint · 단위 테스트 · build · E2E 를 실행하고, 통과하면 Lightsail 에 자동 배포합니다.
+랭킹 관련 코드나 마이그레이션이 바뀌면 **Performance** 워크플로가 따로 돌아 측정 결과를 Summary 에 남깁니다.
 
 ## 프로젝트 구조
 
@@ -310,6 +415,13 @@ studyon/
 │     ├─ studylog/              # 학습 기록·통계·랭킹·목표/연속일
 │     ├─ coach/                 # AI 학습 코치 (Gemini + 규칙 기반)
 │     ├─ auth/oauth/            # Google·Kakao 소셜 로그인
+│     ├─ auth/password/         # 비밀번호 재설정 (해시 토큰, 메일)
+│     ├─ subject/               # 과목·시험 D-day
+│     ├─ study/board/           # 스터디 주간 목표·진행 현황
+│     ├─ notification/          # 앱 안 알림 (도메인 이벤트 구독)
+│     ├─ presence/              # 지금 공부 중 (heartbeat)
+│     ├─ report/  admin/        # 신고, 운영자 지표·신고 처리
+│     ├─ loadtest/              # 대량 데이터 생성기 (JDBC 배치)
 │     └─ video/                 # LiveKit 입장 토큰
 │  └─ src/main/resources/db/migration/   # Flyway
 ├─ frontend/                    # React + TypeScript
@@ -318,12 +430,13 @@ studyon/
 │     ├─ features/posture/      # MediaPipe 자세 인식, 관절 오버레이, 자세 리포트 (+ 단위 테스트)
 │     ├─ features/focus/        # 집중 타이머, 휴식 알림, 기록 저장
 │     ├─ features/goal/ coach/ room/  # 목표·잔디, AI 코치 카드, 화상방 채팅·상태 공유
+│     ├─ features/subject/ board/ recommend/ notification/ presence/ report/
 │     ├─ pages/  components/  stores/
 │  └─ e2e/                      # Playwright E2E
 ├─ deploy/                     # 운영 compose, Caddy, LiveKit 설정, 백업 스크립트
-├─ docs/                       # AWS 배포, 소셜 로그인 설정 가이드
+├─ docs/                       # AWS 배포, 소셜 로그인, 메일·도메인, 성능 측정, k6 스크립트
 ├─ docker-compose.yml
-└─ .github/workflows/ci.yml
+└─ .github/workflows/          # ci.yml, deploy.yml, perf.yml
 ```
 
 ## 원본 팀 프로젝트
