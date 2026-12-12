@@ -1,0 +1,116 @@
+import { useQuery } from '@tanstack/react-query'
+import { useEffect, useRef, useState } from 'react'
+import { toast } from 'sonner'
+import { getErrorMessage } from '@/api/client'
+import { type useAsk, useChunk } from '@/api/mutations'
+import { notebookMessagesQuery } from '@/api/queries'
+import type { ChunkView, Citation, NotebookDetail } from '@/api/types'
+import { Button, Card } from '@/components/ui'
+import { CitedText } from './CitedText'
+import { GeneratedBadge } from './GeneratedBadge'
+import { SourceViewer } from './SourceViewer'
+
+const STARTERS = ['이 자료의 핵심을 5줄로 정리해줘', '시험에 나올 만한 개념은 뭐야?', '헷갈리기 쉬운 개념끼리 비교해줘']
+
+/** 자료에 질문하기 (출처 번호를 누르면 원문 조각을 보여준다) */
+export function ChatPanel({ notebook, ask }: { notebook: NotebookDetail; ask: ReturnType<typeof useAsk> }) {
+  const { data: messages = [] } = useQuery(notebookMessagesQuery(notebook.id))
+  const chunk = useChunk(notebook.id)
+  const [question, setQuestion] = useState('')
+  const [viewing, setViewing] = useState<ChunkView | null>(null)
+  const bottomRef = useRef<HTMLDivElement>(null)
+  const empty = notebook.sources.length === 0
+
+  useEffect(() => {
+    bottomRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
+  }, [messages.length, ask.isPending])
+
+  const send = (q: string) => {
+    const text = q.trim()
+    if (!text || ask.isPending) return
+    setQuestion('')
+    ask.mutate(text, { onError: (e) => toast.error(getErrorMessage(e)) })
+  }
+
+  const onCite = (c: Citation) =>
+    chunk.mutate(c.chunkId, { onSuccess: setViewing, onError: (e) => toast.error(getErrorMessage(e)) })
+
+  return (
+    <Card className="flex h-[70vh] min-h-[480px] flex-col p-0">
+      <div className="flex-1 space-y-4 overflow-y-auto p-5">
+        {messages.length === 0 && (
+          <div className="py-10 text-center">
+            <p className="text-3xl">💬</p>
+            <p className="mt-2 font-semibold">{empty ? '먼저 왼쪽에 자료를 올려주세요' : '자료에 무엇이든 물어보세요'}</p>
+            <p className="mt-1 text-xs text-slate-400">답에는 근거가 된 자료와 쪽 번호가 붙어요. 번호를 누르면 원문을 볼 수 있어요.</p>
+            {!empty && (
+              <div className="mt-4 flex flex-wrap justify-center gap-2">
+                {STARTERS.map((s) => (
+                  <button key={s} type="button" onClick={() => send(s)} className="rounded-full bg-slate-100 px-3 py-1.5 text-xs hover:bg-slate-200">
+                    {s}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+        {messages.map((m) =>
+          m.role === 'USER' ? (
+            <div key={m.id} className="flex justify-end">
+              <p className="max-w-[85%] rounded-2xl rounded-br-sm bg-brand-600 px-4 py-2 text-sm whitespace-pre-wrap text-white">{m.content}</p>
+            </div>
+          ) : (
+            <div key={m.id} className="max-w-[95%] space-y-2">
+              <div className="rounded-2xl rounded-bl-sm bg-slate-50 px-4 py-3">
+                <CitedText text={m.content} citations={m.citations} onCite={onCite} />
+              </div>
+              <div className="flex flex-wrap items-center gap-1.5 pl-1">
+                <GeneratedBadge by={m.generatedBy} />
+                {m.citations.map((c) => (
+                  <button
+                    key={c.index}
+                    type="button"
+                    onClick={() => onCite(c)}
+                    className="rounded-full border border-slate-200 px-2 py-0.5 text-[11px] text-slate-500 hover:border-brand-300 hover:text-brand-700"
+                  >
+                    [{c.index}] {c.sourceTitle} {c.page}
+                  </button>
+                ))}
+              </div>
+            </div>
+          ),
+        )}
+        {ask.isPending && <p className="animate-pulse text-sm text-slate-400">자료를 찾아 답을 만드는 중…</p>}
+        <div ref={bottomRef} />
+      </div>
+      <form
+        className="flex items-end gap-2 border-t border-slate-100 p-3"
+        onSubmit={(e) => {
+          e.preventDefault()
+          send(question)
+        }}
+      >
+        <textarea
+          rows={1}
+          className="max-h-32 min-h-11 w-full resize-none rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20 disabled:bg-slate-50"
+          placeholder={empty ? '자료를 올리면 질문할 수 있어요' : '질문을 입력하세요 (Enter 전송, Shift+Enter 줄바꿈)'}
+          value={question}
+          disabled={empty}
+          maxLength={1000}
+          onChange={(e) => setQuestion(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
+              e.preventDefault()
+              send(question)
+            }
+          }}
+          aria-label="질문"
+        />
+        <Button type="submit" loading={ask.isPending} disabled={empty || !question.trim()}>
+          보내기
+        </Button>
+      </form>
+      <SourceViewer chunk={viewing} onClose={() => setViewing(null)} />
+    </Card>
+  )
+}

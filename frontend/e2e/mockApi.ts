@@ -4,6 +4,21 @@ import type { Page, Route } from '@playwright/test'
 export async function mockApi(page: Page, options: { termsAgreed?: boolean; admin?: boolean } = {}) {
   let loggedIn = false
   let joined = false
+  const nb = {
+    list: [] as { id: number; title: string; emoji: string; sourceCount: number; updatedAt: string }[],
+    sources: [] as unknown[],
+    messages: [] as { id: number; role: string; content: string; citations: unknown[]; generatedBy: string | null; createdAt: string }[],
+    due: [] as unknown[],
+    reviewed: 0,
+  }
+  const quiz = {
+    id: 51, notebookId: 21, title: 'DB 핵심 문제', difficulty: 'NORMAL', generatedBy: 'AI', createdAt: '2026-12-13T09:03:00',
+    questions: [{ id: 61, seq: 1, type: 'MULTIPLE_CHOICE', question: '동시에 실행되는 트랜잭션이 서로 끼어들지 못하게 하는 성질은?', choices: ['원자성', '일관성', '격리성', '지속성'] }],
+  }
+  const wrongCard = {
+    id: 81, notebookId: 21, front: quiz.questions[0].question, back: '정답: 격리성', origin: 'WRONG',
+    intervalDays: 0, reps: 0, lapses: 0, dueAt: '2026-12-13T09:05:00', createdAt: '2026-12-13T09:05:00',
+  }
   const openReports = [
     {
       id: 11, targetType: 'POST', targetId: 5, targetTitle: '[매일 알고리즘] 지금 가입하면 수익 보장', targetLink: '/posts/5',
@@ -193,6 +208,68 @@ export async function mockApi(page: Page, options: { termsAgreed?: boolean; admi
     if (path.startsWith('/admin/reports/') && method === 'POST') {
       openReports.length = 0
       return json(route, 200, { resolved: 3 })
+    }
+    // ── AI 노트북 ──
+    if (path === '/notebooks' && method === 'GET') return json(route, 200, nb.list)
+    if (path === '/notebooks' && method === 'POST') {
+      const body = route.request().postDataJSON() as { title: string; emoji: string }
+      const created = { id: 21, title: body.title, emoji: body.emoji, sourceCount: 0, updatedAt: '2026-12-13T09:00:00' }
+      nb.list.push(created)
+      return json(route, 201, created)
+    }
+    if (path === '/notebooks/21' && method === 'GET') {
+      return json(route, 200, {
+        id: 21, title: nb.list[0]?.title ?? '노트북', emoji: '📗', sources: nb.sources,
+        ai: { available: true, remainingToday: 29, dailyLimit: 30 }, createdAt: '2026-12-13T09:00:00',
+      })
+    }
+    if (path === '/notebooks/21/sources/text' && method === 'POST') {
+      const body = route.request().postDataJSON() as { title: string }
+      const source = { id: 31, title: body.title, type: 'TEXT', pageCount: 0, charCount: 460, extraction: 'PASTE', createdAt: '2026-12-13T09:01:00' }
+      nb.sources.push(source)
+      return json(route, 201, source)
+    }
+    if (path === '/notebooks/21/messages' && method === 'GET') return json(route, 200, nb.messages)
+    if (path === '/notebooks/21/messages' && method === 'POST') {
+      const { question } = route.request().postDataJSON() as { question: string }
+      nb.messages.push({ id: nb.messages.length + 1, role: 'USER', content: question, citations: [], generatedBy: null, createdAt: '2026-12-13T09:02:00' })
+      const answer = {
+        id: nb.messages.length + 1, role: 'AI', generatedBy: 'AI', createdAt: '2026-12-13T09:02:05',
+        content: '인덱스는 검색 속도를 높이기 위한 자료구조예요 [1]. 대신 삽입·삭제 비용이 늘어요 [1].',
+        citations: [{ index: 1, chunkId: 41, sourceId: 31, sourceTitle: 'DB 요약', page: '', excerpt: '인덱스는 검색 속도를…' }],
+      }
+      nb.messages.push(answer)
+      return json(route, 200, answer)
+    }
+    if (path === '/notebooks/21/chunks/41') {
+      return json(route, 200, { chunkId: 41, sourceTitle: 'DB 요약', page: '', content: '인덱스는 검색 속도를 높이기 위한 자료구조로 주로 B-Tree 를 사용한다.' })
+    }
+    if (path === '/notebooks/21/guide' && method === 'GET') return route.fulfill({ status: 204 })
+    if (path === '/notebooks/21/quizzes' && method === 'GET') return json(route, 200, [])
+    if (path === '/notebooks/21/flashcards' && method === 'GET') return json(route, 200, [])
+    if (path === '/notebooks/21/quizzes' && method === 'POST') return json(route, 201, quiz)
+    if (path === '/quizzes/51' && method === 'GET') return json(route, 200, quiz)
+    if (path === '/quizzes/51/attempts' && method === 'POST') {
+      const { answers } = route.request().postDataJSON() as { answers: Record<string, string> }
+      const correct = answers['61'] === '격리성'
+      nb.due = correct ? [] : [wrongCard]
+      return json(route, 201, {
+        attemptId: 71, quizId: 51, title: quiz.title, score: correct ? 1 : 0, total: 1, percent: correct ? 100 : 0,
+        newFlashcards: correct ? 0 : 1, createdAt: '2026-12-13T09:05:00',
+        results: [{
+          questionId: 61, seq: 1, type: 'MULTIPLE_CHOICE', question: quiz.questions[0].question, choices: quiz.questions[0].choices,
+          yourAnswer: answers['61'] ?? null, correctAnswer: '격리성', correct,
+          explanation: '격리성은 동시에 실행되는 트랜잭션이 서로 끼어들지 못하게 하는 성질이에요.',
+          source: { chunkId: 41, sourceTitle: 'DB 요약', page: '', excerpt: '격리성은 동시에 실행되는…' },
+        }],
+      })
+    }
+    if (path === '/flashcards/due') return json(route, 200, nb.due)
+    if (path === '/flashcards/stats') return json(route, 200, { dueNow: nb.due.length, reviewedToday: nb.reviewed, accuracyToday: 100, totalCards: 1 })
+    if (path.match(/^\/flashcards\/\d+\/review$/) && method === 'POST') {
+      nb.reviewed++
+      nb.due = []
+      return json(route, 200, { ...wrongCard, intervalDays: 1 })
     }
     if (path === '/presence') return json(route, 200, { studyingNow: 3 })
     if (path === '/presence/heartbeat') return route.fulfill({ status: 204 })

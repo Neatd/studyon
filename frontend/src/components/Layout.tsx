@@ -13,6 +13,7 @@ const NAV = [
   { to: '/studies', label: '스터디 찾기', end: false },
   { to: '/my/studies', label: '내 스터디', end: false },
   { to: '/focus', label: '집중 모드', end: false },
+  { to: '/notebooks', label: 'AI 노트북', end: false },
   { to: '/ranking', label: '랭킹', end: false },
 ]
 

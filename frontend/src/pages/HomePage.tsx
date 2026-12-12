@@ -5,6 +5,7 @@ import type { StudyLogSummary } from '@/api/types'
 import { StudyCard } from '@/components/StudyCard'
 import { CoachCard } from '@/features/coach/CoachCard'
 import { GoalCard } from '@/features/goal/GoalCard'
+import { ReviewCard } from '@/features/notebook/ReviewCard'
 import { StudyingNow } from '@/features/presence/StudyingNow'
 import { RecommendedStudies } from '@/features/recommend/RecommendedStudies'
 import { ExamCard } from '@/features/subject/ExamCard'
@@ -99,6 +100,9 @@ function Dashboard() {
         <div className="mt-4 grid gap-4 lg:grid-cols-[3fr_2fr]">
           <SubjectStatsCard />
           <ExamCard />
+        </div>
+        <div className="mt-4">
+          <ReviewCard />
         </div>
         <div className="mt-4">
           <CoachCard />

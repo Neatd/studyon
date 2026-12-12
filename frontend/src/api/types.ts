@@ -301,3 +301,156 @@ export interface AdminReport {
   status: ReportStatus
   createdAt: string
 }
+
+// ── AI 노트북 ─────────────────────────────────────────
+
+export type GeneratedBy = 'AI' | 'OFFLINE'
+
+export interface NotebookSummary {
+  id: number
+  title: string
+  emoji: string
+  sourceCount: number
+  updatedAt: string
+}
+
+export interface NotebookSource {
+  id: number
+  title: string
+  type: 'PDF' | 'TEXT'
+  pageCount: number
+  charCount: number
+  extraction: 'TEXT' | 'OCR' | 'PASTE'
+  createdAt: string
+}
+
+export interface AiStatus {
+  available: boolean
+  remainingToday: number
+  dailyLimit: number
+}
+
+export interface NotebookDetail {
+  id: number
+  title: string
+  emoji: string
+  sources: NotebookSource[]
+  ai: AiStatus
+  createdAt: string
+}
+
+export interface Citation {
+  index: number
+  chunkId: number
+  sourceId: number
+  sourceTitle: string
+  page: string
+  excerpt: string
+}
+
+export interface NotebookChatMessage {
+  id: number
+  role: 'USER' | 'AI'
+  content: string
+  citations: Citation[]
+  generatedBy: GeneratedBy | null
+  createdAt: string
+}
+
+export interface ChunkView {
+  chunkId: number
+  sourceTitle: string
+  page: string
+  content: string
+}
+
+export interface StudyGuide {
+  id: number
+  summary: string
+  keyPoints: string[]
+  terms: { term: string; definition: string }[]
+  questions: string[]
+  generatedBy: GeneratedBy
+  createdAt: string
+}
+
+export type QuestionType = 'MULTIPLE_CHOICE' | 'TRUE_FALSE' | 'SHORT_ANSWER'
+export type Difficulty = 'EASY' | 'NORMAL' | 'HARD'
+
+export interface QuizSummary {
+  id: number
+  notebookId: number
+  title: string
+  difficulty: Difficulty
+  questionCount: number
+  generatedBy: GeneratedBy
+  bestScore: number | null
+  lastScore: number | null
+  attempts: number
+  createdAt: string
+}
+
+export interface QuizQuestion {
+  id: number
+  seq: number
+  type: QuestionType
+  question: string
+  choices: string[]
+}
+
+export interface QuizView {
+  id: number
+  notebookId: number
+  title: string
+  difficulty: Difficulty
+  generatedBy: GeneratedBy
+  questions: QuizQuestion[]
+  createdAt: string
+}
+
+export interface QuestionResult {
+  questionId: number
+  seq: number
+  type: QuestionType
+  question: string
+  choices: string[]
+  yourAnswer: string | null
+  correctAnswer: string
+  correct: boolean
+  explanation: string | null
+  source: { chunkId: number; sourceTitle: string; page: string; excerpt: string } | null
+}
+
+export interface AttemptResult {
+  attemptId: number
+  quizId: number
+  title: string
+  score: number
+  total: number
+  percent: number
+  newFlashcards: number
+  results: QuestionResult[]
+  createdAt: string
+}
+
+export type ReviewGrade = 'AGAIN' | 'HARD' | 'GOOD' | 'EASY'
+
+export interface Flashcard {
+  id: number
+  notebookId: number | null
+  front: string
+  back: string
+  origin: 'AI' | 'OFFLINE' | 'WRONG' | 'MANUAL'
+  intervalDays: number
+  reps: number
+  lapses: number
+  dueAt: string
+  createdAt: string
+}
+
+export interface FlashcardStats {
+  dueNow: number
+  reviewedToday: number
+  accuracyToday: number
+  totalCards: number
+}

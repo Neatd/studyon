@@ -19,8 +19,17 @@ public record AppProperties(
         OAuth oauth,
         RateLimit rateLimit,
         Mail mail,
-        Admin admin
+        Admin admin,
+        Ai ai
 ) {
+
+    /**
+     * AI 노트북(자료 기반 질문·문제집·카드). API 키와 모델은 coach 설정을 함께 쓴다.
+     * dailyLimitPerMember 를 넘으면 AI 대신 규칙 기반(오프라인) 방식으로 만든다 → 무료 한도 안에서 운영
+     */
+    public record Ai(int dailyLimitPerMember, Duration timeout, int maxPdfMegabytes, int maxPdfPages,
+                     int maxSourcesPerNotebook, int maxNotebooksPerMember) {
+    }
 
     /** 운영자 이메일 목록 (ADMIN_EMAILS=a@x.com,b@y.com). 이 이메일로 가입한 회원만 /admin 에 들어갈 수 있다 */
     public record Admin(List<String> emails) {

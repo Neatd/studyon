@@ -6,7 +6,7 @@ package com.studyon.member.domain;
  */
 public final class Terms {
 
-    public static final String CURRENT_VERSION = "2026-12-10";
+    public static final String CURRENT_VERSION = "2026-12-13";
 
     private Terms() {
     }

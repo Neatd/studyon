@@ -15,6 +15,10 @@ const OAuthCallbackPage = lazy(() => import('./pages/OAuthCallbackPage'))
 const ConsentPage = lazy(() => import('./pages/ConsentPage'))
 const OnboardingPage = lazy(() => import('./pages/OnboardingPage'))
 const AdminPage = lazy(() => import('./pages/AdminPage'))
+const NotebooksPage = lazy(() => import('./pages/NotebooksPage'))
+const NotebookPage = lazy(() => import('./pages/NotebookPage'))
+const QuizPage = lazy(() => import('./pages/QuizPage'))
+const ReviewPage = lazy(() => import('./pages/ReviewPage'))
 const InvitePage = lazy(() => import('./pages/InvitePage'))
 const ForgotPasswordPage = lazy(() => import('./pages/PasswordResetPages').then((m) => ({ default: m.ForgotPasswordPage })))
 const ResetPasswordPage = lazy(() => import('./pages/PasswordResetPages').then((m) => ({ default: m.ResetPasswordPage })))
@@ -74,6 +78,10 @@ export const router = createBrowserRouter([
           { path: '/consent', element: <ConsentPage /> },
           { path: '/onboarding', element: <OnboardingPage /> },
           { path: '/admin', element: <AdminPage /> },
+          { path: '/notebooks', element: <NotebooksPage /> },
+          { path: '/notebooks/:id', element: <NotebookPage /> },
+          { path: '/quizzes/:id', element: <QuizPage /> },
+          { path: '/review', element: <ReviewPage /> },
         ],
       },
       { path: '*', element: <NotFoundPage /> },

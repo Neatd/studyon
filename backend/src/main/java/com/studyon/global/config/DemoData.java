@@ -6,6 +6,8 @@ import com.studyon.member.domain.Category;
 import com.studyon.member.domain.Member;
 import com.studyon.member.domain.MemberRepository;
 import com.studyon.member.domain.Terms;
+import com.studyon.notebook.service.NotebookDtos;
+import com.studyon.notebook.service.NotebookService;
 import com.studyon.study.domain.StudyRepository;
 import com.studyon.study.dto.StudyDtos.StudyDetail;
 import com.studyon.study.dto.StudyDtos.StudyRequest;
@@ -22,9 +24,12 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.core.io.ClassPathResource;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -55,6 +60,7 @@ public class DemoData implements ApplicationRunner {
     private final StudyLogRepository studyLogRepository;
     private final SubjectRepository subjectRepository;
     private final ExamRepository examRepository;
+    private final NotebookService notebookService;
     private final Clock clock;
 
     @Override
@@ -69,6 +75,7 @@ public class DemoData implements ApplicationRunner {
                 demo.agreeTerms(Terms.CURRENT_VERSION, LocalDateTime.now(clock), false);
             }
             ensureSubjects(demo.getId());
+            ensureNotebook(demo.getId());
             return;
         }
         Long demo = authService.signup(SignupRequest.agreed("demo@studyon.dev", PASSWORD, "데모유저", Set.of(Category.IT_PROGRAMMING))).id();
@@ -104,6 +111,7 @@ public class DemoData implements ApplicationRunner {
                     warnings == 0 ? Map.of() : Map.of((PostureIssue) l[6], warnings)));
         }
         ensureSubjects(demo);
+        ensureNotebook(demo);
         log.info("데모 데이터 생성 완료 — 로그인: demo@studyon.dev / {}", PASSWORD);
     }
 
@@ -123,6 +131,20 @@ public class DemoData implements ApplicationRunner {
             if (entry.getSubjectId() == null) {
                 entry.assignSubject(entry.getStudy() != null ? algorithm.getId() : engineer.getId());
             }
+        }
+    }
+
+    /** 데모 계정의 AI 노트북 (자료만 넣어 두고, 가이드·문제집은 방문자가 직접 만들어 보게) */
+    private void ensureNotebook(Long demo) {
+        if (!notebookService.list(demo).isEmpty()) {
+            return;
+        }
+        try {
+            String notes = new String(new ClassPathResource("demo/database-notes.txt").getInputStream().readAllBytes(), StandardCharsets.UTF_8);
+            Long notebookId = notebookService.create(demo, new NotebookDtos.NotebookRequest("정보처리기사 · 데이터베이스", "💾")).id();
+            notebookService.addText(demo, notebookId, "데이터베이스 핵심 정리", notes);
+        } catch (IOException e) {
+            log.warn("데모 노트북 자료를 읽지 못했습니다", e);
         }
     }
 }

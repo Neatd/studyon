@@ -33,6 +33,10 @@ spring:
     cache-names: rankings
     caffeine:
       spec: maximumSize=500,expireAfterWrite=60s   # 랭킹은 1분 늦게 반영돼도 괜찮다
+  servlet:
+    multipart:
+      max-file-size: 20MB      # app.ai.max-pdf-megabytes 보다 조금 크게 (서비스에서 다시 검사)
+      max-request-size: 21MB
   mvc:
     problemdetails:
       enabled: true # 프레임워크 예외도 RFC 9457 ProblemDetail 형식으로 응답
@@ -92,6 +96,13 @@ app:
     base-url: https://generativelanguage.googleapis.com/v1beta
     timeout: 20s
     daily-limit-per-member: ${COACH_DAILY_LIMIT:3}
+  ai:
+    daily-limit-per-member: ${AI_DAILY_LIMIT:30}   # 회원당 하루 AI 호출 (질문·문제집·카드 생성 합계)
+    timeout: 90s
+    max-pdf-megabytes: 15
+    max-pdf-pages: 300
+    max-sources-per-notebook: 10
+    max-notebooks-per-member: 30
   oauth:
     google:
       client-id: ${GOOGLE_CLIENT_ID:}

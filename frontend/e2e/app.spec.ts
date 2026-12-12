@@ -209,3 +209,47 @@ test('일반 회원에게는 운영 메뉴가 없고, 스터디를 신고할 수
   await page.getByRole('button', { name: '신고하기' }).click()
   await expect(page.getByText('신고했어요. 운영자가 확인할게요.')).toBeVisible()
 })
+
+test('AI 노트북: 자료를 올려 질문하고, 문제집을 풀고, 틀린 문제를 복습한다', async ({ page }) => {
+  await mockApi(page)
+  await loginAs(page)
+  await page.getByRole('link', { name: 'AI 노트북' }).first().click()
+
+  await page.getByLabel('노트북 이름').fill('데이터베이스')
+  await page.getByRole('button', { name: '만들기' }).click()
+  await expect(page).toHaveURL(/\/notebooks\/21$/)
+
+  // 자료 붙여 넣기
+  await page.getByRole('button', { name: '텍스트 붙여 넣기' }).click()
+  await page.getByLabel('자료 이름').fill('DB 요약')
+  await page.getByLabel('자료 내용').fill('인덱스는 검색 속도를 높이기 위한 자료구조로 주로 B-Tree 를 사용한다.')
+  await page.getByRole('button', { name: '자료 추가' }).click()
+  await expect(page.getByText('✨ 오늘 AI 29회 남음')).toBeVisible()
+
+  // 질문 → 출처 번호 → 원문
+  await page.getByLabel('질문').fill('인덱스는 왜 쓰나요?')
+  await page.getByLabel('질문').press('Enter')
+  await expect(page.getByText(/검색 속도를 높이기 위한 자료구조예요/)).toBeVisible()
+  await page.getByRole('button', { name: '[1] DB 요약' }).click()
+  await expect(page.getByRole('dialog', { name: '출처 원문' })).toContainText('B-Tree')
+  await page.getByRole('button', { name: '닫기' }).click()
+
+  // 문제집 → 오답 → 복습
+  await page.getByRole('button', { name: '📝 문제집' }).click()
+  await page.getByRole('button', { name: '문제집 만들기' }).click()
+  await expect(page).toHaveURL(/\/quizzes\/51$/)
+  await page.getByText('원자성').click()
+  await page.getByRole('button', { name: '채점하기' }).click()
+  await expect(page.getByText('0점')).toBeVisible()
+  await expect(page.getByText('틀린 문제 1개를 오답 카드로 만들었어요.', { exact: false })).toBeVisible()
+
+  await page.getByRole('link', { name: '오답 복습' }).click()
+  await expect(page.getByText('❌ 오답')).toBeVisible()
+  // 키보드로 뒤집기 (단축키 리스너가 붙기 전에 누를 수 있어 보일 때까지 다시 시도)
+  await expect(async () => {
+    await page.keyboard.press('Space')
+    await expect(page.getByText('정답: 격리성')).toBeVisible({ timeout: 500 })
+  }).toPass({ timeout: 5000 })
+  await page.getByRole('button', { name: /알맞음/ }).click()
+  await expect(page.getByText('1장 복습 완료!')).toBeVisible()
+})

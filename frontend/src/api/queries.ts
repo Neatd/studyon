@@ -20,6 +20,14 @@ import type {
   AdminReport,
   AdminStats,
   AppNotification,
+  Flashcard,
+  FlashcardStats,
+  NotebookChatMessage,
+  NotebookDetail,
+  NotebookSummary,
+  QuizSummary,
+  QuizView,
+  StudyGuide,
   ReportStatus,
   Exam,
   RecommendedStudy,
@@ -56,6 +64,15 @@ export const keys = {
   adminMe: ['admin', 'me'] as const,
   adminStats: ['admin', 'stats'] as const,
   adminReports: (status: string, page: number) => ['admin', 'reports', status, page] as const,
+  notebooks: ['notebooks'] as const,
+  notebook: (id: number) => ['notebooks', id] as const,
+  notebookMessages: (id: number) => ['notebooks', id, 'messages'] as const,
+  notebookGuide: (id: number) => ['notebooks', id, 'guide'] as const,
+  notebookQuizzes: (id: number) => ['notebooks', id, 'quizzes'] as const,
+  notebookCards: (id: number) => ['notebooks', id, 'cards'] as const,
+  quiz: (id: number) => ['quizzes', id] as const,
+  dueCards: (notebookId?: number) => ['flashcards', 'due', notebookId ?? 'all'] as const,
+  cardStats: ['flashcards', 'stats'] as const,
   notifications: ['notifications'] as const,
   unreadCount: ['notifications', 'unread-count'] as const,
   presence: ['presence'] as const,
@@ -237,3 +254,59 @@ export const adminReportsQuery = (status: ReportStatus, page: number) =>
     queryKey: keys.adminReports(status, page),
     queryFn: async () => (await api.get<Page<AdminReport>>('/admin/reports', { params: { status, page } })).data,
   })
+
+// ── AI 노트북 ─────────────────────────────────────────
+
+export const notebooksQuery = queryOptions({
+  queryKey: keys.notebooks,
+  queryFn: async () => (await api.get<NotebookSummary[]>('/notebooks')).data,
+})
+
+export const notebookQuery = (id: number) =>
+  queryOptions({
+    queryKey: keys.notebook(id),
+    queryFn: async () => (await api.get<NotebookDetail>(`/notebooks/${id}`)).data,
+  })
+
+export const notebookMessagesQuery = (id: number) =>
+  queryOptions({
+    queryKey: keys.notebookMessages(id),
+    queryFn: async () => (await api.get<NotebookChatMessage[]>(`/notebooks/${id}/messages`)).data,
+  })
+
+export const notebookGuideQuery = (id: number) =>
+  queryOptions({
+    queryKey: keys.notebookGuide(id),
+    // 아직 없으면 204 → null
+    queryFn: async () => (await api.get<StudyGuide | ''>(`/notebooks/${id}/guide`)).data || null,
+  })
+
+export const notebookQuizzesQuery = (id: number) =>
+  queryOptions({
+    queryKey: keys.notebookQuizzes(id),
+    queryFn: async () => (await api.get<QuizSummary[]>(`/notebooks/${id}/quizzes`)).data,
+  })
+
+export const notebookCardsQuery = (id: number) =>
+  queryOptions({
+    queryKey: keys.notebookCards(id),
+    queryFn: async () => (await api.get<Flashcard[]>(`/notebooks/${id}/flashcards`)).data,
+  })
+
+export const quizQuery = (id: number) =>
+  queryOptions({
+    queryKey: keys.quiz(id),
+    queryFn: async () => (await api.get<QuizView>(`/quizzes/${id}`)).data,
+  })
+
+export const dueCardsQuery = (notebookId?: number) =>
+  queryOptions({
+    queryKey: keys.dueCards(notebookId),
+    queryFn: async () => (await api.get<Flashcard[]>('/flashcards/due', { params: { notebookId, limit: 100 } })).data,
+    staleTime: 0,
+  })
+
+export const cardStatsQuery = queryOptions({
+  queryKey: keys.cardStats,
+  queryFn: async () => (await api.get<FlashcardStats>('/flashcards/stats')).data,
+})

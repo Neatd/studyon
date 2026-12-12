@@ -12,6 +12,12 @@ public class BusinessException extends RuntimeException {
         this.errorCode = errorCode;
     }
 
+    /** 기본 메시지 대신 상황에 맞는 안내 (예: "PDF 가 312쪽이에요. 300쪽까지 올릴 수 있어요.") */
+    public BusinessException(ErrorCode errorCode, String detail) {
+        super(detail);
+        this.errorCode = errorCode;
+    }
+
     public ErrorCode getErrorCode() {
         return errorCode;
     }

@@ -60,6 +60,20 @@ public enum ErrorCode {
     CANNOT_REPORT_OWN(HttpStatus.BAD_REQUEST, "내가 만든 글이나 스터디는 신고할 수 없어요."),
     REPORT_NOT_FOUND(HttpStatus.NOT_FOUND, "신고를 찾을 수 없습니다."),
 
+    // AI 노트북
+    NOTEBOOK_NOT_FOUND(HttpStatus.NOT_FOUND, "노트북을 찾을 수 없습니다."),
+    SOURCE_NOT_FOUND(HttpStatus.NOT_FOUND, "자료를 찾을 수 없습니다."),
+    NOTEBOOK_LIMIT(HttpStatus.BAD_REQUEST, "노트북을 더 만들 수 없어요."),
+    SOURCE_LIMIT(HttpStatus.BAD_REQUEST, "이 노트북에는 자료를 더 올릴 수 없어요."),
+    FILE_TOO_LARGE(HttpStatus.PAYLOAD_TOO_LARGE, "파일이 너무 커요. 15MB 이하의 PDF 를 올려주세요."),
+    UNSUPPORTED_FILE(HttpStatus.BAD_REQUEST, "PDF 파일만 올릴 수 있어요."),
+    UNREADABLE_PDF(HttpStatus.BAD_REQUEST, "PDF 를 읽을 수 없어요."),
+    EMPTY_SOURCE(HttpStatus.BAD_REQUEST, "자료에서 읽을 수 있는 글자가 없어요."),
+    NO_SOURCES(HttpStatus.BAD_REQUEST, "먼저 노트북에 자료를 올려주세요."),
+    QUIZ_NOT_FOUND(HttpStatus.NOT_FOUND, "문제집을 찾을 수 없습니다."),
+    FLASHCARD_NOT_FOUND(HttpStatus.NOT_FOUND, "카드를 찾을 수 없습니다."),
+    QUIZ_GENERATION_FAILED(HttpStatus.BAD_REQUEST, "자료가 너무 짧아 문제를 만들지 못했어요. 자료를 더 올려주세요."),
+
     // AI 코치
     COACH_DAILY_LIMIT(HttpStatus.TOO_MANY_REQUESTS, "오늘은 리포트를 더 만들 수 없어요. 내일 다시 시도해주세요."),
     COACH_NOT_ENOUGH_DATA(HttpStatus.BAD_REQUEST, "최근 7일 학습 기록이 있어야 리포트를 만들 수 있어요.");

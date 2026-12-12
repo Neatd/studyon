@@ -1,8 +1,10 @@
 package com.studyon.member.service;
 
+import com.studyon.ai.AiUsageRepository;
 import com.studyon.auth.domain.RefreshTokenRepository;
 import com.studyon.auth.password.PasswordResetTokenRepository;
 import com.studyon.coach.domain.CoachReportRepository;
+import com.studyon.flashcard.service.FlashcardService;
 import com.studyon.global.error.BusinessException;
 import com.studyon.global.error.ErrorCode;
 import com.studyon.member.domain.Member;
@@ -13,9 +15,10 @@ import com.studyon.member.dto.MemberDtos.ConsentRequest;
 import com.studyon.member.dto.MemberDtos.MemberResponse;
 import com.studyon.member.dto.MemberDtos.UpdateGoalRequest;
 import com.studyon.member.dto.MemberDtos.UpdateProfileRequest;
+import com.studyon.notebook.service.NotebookService;
 import com.studyon.notification.domain.NotificationRepository;
-import com.studyon.report.domain.ReportRepository;
 import com.studyon.post.domain.PostRepository;
+import com.studyon.report.domain.ReportRepository;
 import com.studyon.study.domain.Study;
 import com.studyon.study.domain.StudyMemberRepository;
 import com.studyon.study.domain.StudyRepository;
@@ -50,6 +53,9 @@ public class MemberService {
     private final ExamRepository examRepository;
     private final NotificationRepository notificationRepository;
     private final ReportRepository reportRepository;
+    private final NotebookService notebookService;
+    private final FlashcardService flashcardService;
+    private final AiUsageRepository aiUsageRepository;
 
     public MemberResponse me(Long memberId) {
         return MemberResponse.from(getMember(memberId));
@@ -105,6 +111,9 @@ public class MemberService {
         refreshTokenRepository.deleteAllByMemberId(memberId);
         passwordResetTokenRepository.deleteAllByMemberId(memberId);
         notificationRepository.deleteAllByMemberId(memberId);
+        notebookService.deleteAllOf(memberId);      // 노트북·자료·채팅·가이드·문제집 (이벤트로 연쇄 삭제)
+        flashcardService.deleteAllOf(memberId);
+        aiUsageRepository.deleteAllByMemberId(memberId);
         reportRepository.deleteAllByReporterId(memberId);
         coachReportRepository.deleteAllByMemberId(memberId);
         studyLogRepository.deletePostureIssuesByMemberId(memberId);

@@ -5,7 +5,18 @@ import { keys } from './queries'
 import type {
   CategoryCode,
   CoachReport,
+  AttemptResult,
+  ChunkView,
+  Difficulty,
   Exam,
+  Flashcard,
+  NotebookChatMessage,
+  NotebookSource,
+  NotebookSummary,
+  QuestionType,
+  QuizView,
+  ReviewGrade,
+  StudyGuide,
   Member,
   PostDetail,
   PostureIssueCode,
@@ -354,5 +365,155 @@ export function useResolveReport() {
     mutationFn: async ({ id, action }: { id: number; action: 'HIDE' | 'DISMISS' }) =>
       (await api.post<{ resolved: number }>(`/admin/reports/${id}/resolve`, { action })).data,
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['admin'] }),
+  })
+}
+
+// ── AI 노트북 ─────────────────────────────────────────
+
+export function useCreateNotebook() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async (body: { title: string; emoji: string }) => (await api.post<NotebookSummary>('/notebooks', body)).data,
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: keys.notebooks }),
+  })
+}
+
+export function useDeleteNotebook() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async (id: number) => {
+      await api.delete(`/notebooks/${id}`)
+    },
+    onSuccess: () =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: keys.notebooks }),
+        queryClient.invalidateQueries({ queryKey: ['flashcards'] }),
+      ]),
+  })
+}
+
+export function useUploadPdf(notebookId: number) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async (file: File) => {
+      const form = new FormData()
+      form.append('file', file)
+      return (await api.post<NotebookSource>(`/notebooks/${notebookId}/sources/pdf`, form, { timeout: 120_000 })).data
+    },
+    onSuccess: () =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: keys.notebook(notebookId) }),
+        queryClient.invalidateQueries({ queryKey: keys.notebooks }),
+      ]),
+  })
+}
+
+export function useAddText(notebookId: number) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async (body: { title: string; text: string }) =>
+      (await api.post<NotebookSource>(`/notebooks/${notebookId}/sources/text`, body)).data,
+    onSuccess: () =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: keys.notebook(notebookId) }),
+        queryClient.invalidateQueries({ queryKey: keys.notebooks }),
+      ]),
+  })
+}
+
+export function useDeleteSource(notebookId: number) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async (sourceId: number) => {
+      await api.delete(`/notebooks/${notebookId}/sources/${sourceId}`)
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: keys.notebook(notebookId) }),
+  })
+}
+
+/** 질문: 보내는 즉시 내 메시지를 목록에 붙이고(낙관적 업데이트), 답이 오면 서버 기록으로 맞춘다 */
+export function useAsk(notebookId: number) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async (question: string) =>
+      (await api.post<NotebookChatMessage>(`/notebooks/${notebookId}/messages`, { question }, { timeout: 120_000 })).data,
+    onMutate: async (question) => {
+      await queryClient.cancelQueries({ queryKey: keys.notebookMessages(notebookId) })
+      queryClient.setQueryData<NotebookChatMessage[]>(keys.notebookMessages(notebookId), (old = []) => [
+        ...old,
+        { id: -Date.now(), role: 'USER', content: question, citations: [], generatedBy: null, createdAt: new Date().toISOString() },
+      ])
+    },
+    onSettled: () =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: keys.notebookMessages(notebookId) }),
+        queryClient.invalidateQueries({ queryKey: keys.notebook(notebookId) }), // 남은 AI 횟수
+      ]),
+  })
+}
+
+export function useChunk(notebookId: number) {
+  return useMutation({
+    mutationFn: async (chunkId: number) => (await api.get<ChunkView>(`/notebooks/${notebookId}/chunks/${chunkId}`)).data,
+  })
+}
+
+export function useGenerateGuide(notebookId: number) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async () => (await api.post<StudyGuide>(`/notebooks/${notebookId}/guide`, null, { timeout: 120_000 })).data,
+    onSuccess: (guide) => {
+      queryClient.setQueryData(keys.notebookGuide(notebookId), guide)
+      return queryClient.invalidateQueries({ queryKey: keys.notebook(notebookId) })
+    },
+  })
+}
+
+export function useGenerateQuiz(notebookId: number) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async (body: { count: number; difficulty: Difficulty; types: QuestionType[]; focus?: string }) =>
+      (await api.post<QuizView>(`/notebooks/${notebookId}/quizzes`, body, { timeout: 120_000 })).data,
+    onSuccess: () =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: keys.notebookQuizzes(notebookId) }),
+        queryClient.invalidateQueries({ queryKey: keys.notebook(notebookId) }),
+      ]),
+  })
+}
+
+export function useSubmitQuiz(quizId: number) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async (answers: Record<number, string>) =>
+      (await api.post<AttemptResult>(`/quizzes/${quizId}/attempts`, { answers })).data,
+    onSuccess: () =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['flashcards'] }),
+        queryClient.invalidateQueries({ queryKey: ['notebooks'] }),
+      ]),
+  })
+}
+
+export function useGenerateCards(notebookId: number) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async (body: { count: number; focus?: string }) =>
+      (await api.post<Flashcard[]>(`/notebooks/${notebookId}/flashcards`, body, { timeout: 120_000 })).data,
+    onSuccess: () =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: keys.notebookCards(notebookId) }),
+        queryClient.invalidateQueries({ queryKey: ['flashcards'] }),
+        queryClient.invalidateQueries({ queryKey: keys.notebook(notebookId) }),
+      ]),
+  })
+}
+
+export function useReviewCard() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async ({ id, grade }: { id: number; grade: ReviewGrade }) =>
+      (await api.post<Flashcard>(`/flashcards/${id}/review`, { grade })).data,
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: keys.cardStats }),
   })
 }
