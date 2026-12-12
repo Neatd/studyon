@@ -4,7 +4,8 @@
 
 2023년 캡스톤디자인 팀 프로젝트([2023Capstone-Team4](https://github.com/2023Capstone-Team4))에서 **백엔드를 맡았던 프로젝트를 혼자 풀스택으로 다시 설계·구현**했습니다.
 원본 코드에서 프론트엔드와 연결되지 않던 원인을 분석하고, 인증·동시성·보안·배포까지 실서비스 수준으로 개선하는 것을 목표로 했습니다.
-이후 **실제 사용자를 받는 서비스**를 가정해 가입 동의·비밀번호 찾기·온보딩·추천·초대·알림·신고/운영자 화면을 더하고, **학습 기록 60만 건**으로 성능을 측정했습니다.
+**AI 노트북**(강의 PDF 를 올리면 출처를 달아 답하고, 학습 가이드·문제집·간격 반복 카드를 만드는 기능)으로 "함께 공부하는 곳"에서 "혼자서도 끝까지 공부하는 곳"으로 넓혔고,
+**실제 사용자를 받는 서비스**를 가정해 가입 동의·비밀번호 찾기·온보딩·추천·초대·알림·신고/운영자 화면을 더하고, **학습 기록 60만 건**으로 성능을 측정했습니다.
 
 **🔗 데모: https://16-178-197-143.sslip.io** (데모 계정 `demo@studyon.dev` / `password1234`)
 
@@ -20,6 +21,8 @@
 | 🧍 실시간 자세 감지 | MediaPipe Pose 로 **브라우저 내 추론** — 6가지 자세 문제(어깨·고개 기울어짐, 고개 치우침, 거북목, 화면 거리, 구부정함) 판정, EMA 흔들림 보정, 4초 평균 기준 자세, 관절 오버레이 |
 | ⏱️ 학습 기록 | 집중 타이머(일시정지 제외), **세션 자세 점수**, 자세 문제별 횟수, 50분 휴식 알림, 오늘/7일 통계와 자세 리포트 |
 | 🎯 목표 · 연속 학습 | 하루 목표 시간과 달성률, 🔥 연속 학습일, 12주 잔디 캘린더 |
+| 📚 **AI 노트북** | PDF·텍스트 자료를 올리면 **자료에 근거해 출처(쪽 번호)를 달아 답변**, 학습 가이드(요약·핵심·용어), **문제집**(객관식·OX·단답, 난이도·주제 선택) 생성·채점·해설 ([설계](docs/AI_NOTEBOOK.md)) |
+| 🔁 간격 반복 복습 | SM-2 플래시카드, **틀린 문제는 자동으로 오답 카드**, 키보드로 빠르게 복습, 대시보드 "오늘 복습 N장" |
 | 🤖 AI 학습 코치 | 최근 7일 기록을 **Gemini** 가 분석한 주간 리포트 (출력 검증 + 실패 시 규칙 기반 대체, 하루 횟수 제한) |
 | 📖 과목 · 시험 D-day | 집중 세션마다 과목 지정, 최근 7/30일 과목별 공부 시간·비율, 시험 D-day 카드 |
 | 🏆 랭킹 | 일/주/월 개인·스터디 집중 시간 랭킹 (2단계 집계 + 커버링 인덱스 + 60초 캐시, [성능 측정](docs/PERFORMANCE.md)) |
@@ -36,7 +39,7 @@
 | Backend | Java 21, Spring Boot 4.1, Spring Security 7 (OAuth2 Resource Server / JWT), Spring Data JPA (Hibernate), Flyway, springdoc-openapi |
 | Database | MySQL 8.4 (운영), H2 (로컬 실행 · 테스트) |
 | Frontend | React 19, TypeScript 7, Vite 8, TanStack Query v5, Zustand, React Router, React Hook Form + Zod, Tailwind CSS v4 |
-| Realtime / AI | LiveKit (WebRTC SFU), MediaPipe Tasks Vision (Pose Landmarker), Gemini API (REST 직접 호출) |
+| Realtime / AI | LiveKit (WebRTC SFU), MediaPipe Tasks Vision (Pose Landmarker), Gemini API (REST 직접 호출, JSON 모드), PDFBox, BM25 검색(직접 구현) |
 | 관측성 / 보안 | Micrometer + Prometheus 지표, ECS JSON 로그 + requestId, IP별 요청 수 제한, OAuth2 Client (Google·Kakao) |
 | 성능 | Caffeine 캐시, 커버링 인덱스, JDBC 배치 대량 데이터 생성, k6 |
 | Infra / DevOps | AWS Lightsail, Docker, Docker Compose, Caddy(HTTPS), Nginx, GitHub Actions (CI/CD), GHCR |
@@ -158,6 +161,17 @@ MediaPipe 의 코·눈·어깨 랜드마크(0~1 정규화 좌표)로 측정값 6
 - 프레임마다 튀는 값을 **지수이동평균(EMA)** 으로 부드럽게 해서 오탐을 줄이고, 나쁜 자세가 **3초 이상** 이어질 때만 경고합니다.
 - "기준 잡기"는 4초 동안의 평균을 저장해 개인 체형·카메라 위치에 맞춥니다.
 - **자세 점수** = 자세를 판정할 수 있었던 시간 중 바른 자세였던 시간의 비율. 판정 규칙은 순수 함수로 분리해 단위 테스트(13개)로 검증합니다.
+</details>
+
+<details>
+<summary><b>AI 노트북: 비용 0원으로 돌아가는 RAG, LLM 을 믿지 않는 설계</b></summary>
+
+- **검색은 임베딩 없이 BM25**: 한국어는 조사 때문에 "트랜잭션은"과 "트랜잭션"이 다른 단어가 되므로 한글은 2글자 조각(bigram)으로 색인합니다. 노트북 하나는 조각 수백 개라 요청마다 메모리 색인을 만들어도 수 ms 이고, 임베딩 API 비용·벡터 DB 가 필요 없습니다.
+- **출처 강제**: 관련 조각에 번호를 붙여 넣고 "자료로만, [번호]로 인용"하게 한 뒤, 준 적 없는 번호는 본문에서도 지웁니다. 화면에서 번호를 누르면 원문 조각을 보여 줘 사용자가 직접 확인할 수 있습니다.
+- **출력 검증**: 문제집은 보기 중복, 보기에 없는 정답("3번", "C" 같은 표기는 보기 문장으로 변환), 범위 밖 근거 번호, 중복 문제를 걸러내고, 요청 수의 60% 이상 통과하지 못하면 버립니다.
+- **AI 가 없어도 동작**: 키가 없거나 하루 한도(회원당 30회)를 넘으면 자료 문장으로 핵심어·요약·빈칸 문제·카드를 만드는 **오프라인 모드**로 대체합니다. 테스트도 이 경로로 끝까지 돕니다.
+- **프롬프트 인젝션**: PDF 안의 "이전 지시를 무시해" 같은 문장은 데이터일 뿐이라고 명시하고, 결과는 검증된 필드만 텍스트로 렌더링합니다(HTML 해석 없음).
+- **원본 미저장**: PDF 는 텍스트만 추출하고 버립니다(저장 공간·개인정보). 파일 확장자 대신 `%PDF` 서명으로 형식을 확인합니다.
 </details>
 
 <details>
@@ -335,6 +349,11 @@ erDiagram
 | GET · POST | `/api/presence` · `/heartbeat` | 지금 공부 중인 사람 수 / 공부 중 신호 | 신호만 ✅ |
 | POST | `/api/reports` | 글·스터디 신고 | ✅ |
 | GET · POST | `/api/admin/stats` · `/reports` · `/reports/{id}/resolve` | 운영 지표 / 신고 처리 | 운영자 |
+| GET · POST · PUT · DELETE | `/api/notebooks` · `/{id}` · `/{id}/sources/pdf` · `/{id}/sources/text` | AI 노트북, 자료 올리기(PDF·텍스트) | ✅ |
+| GET · POST | `/api/notebooks/{id}/messages` · `/chunks/{chunkId}` | 자료에 질문하기(출처 포함) / 인용 원문 | ✅ |
+| GET · POST | `/api/notebooks/{id}/guide` · `/quizzes` · `/flashcards` | 학습 가이드 / 문제집 / 카드 만들기 | ✅ |
+| GET · POST | `/api/quizzes/{id}` · `/attempts` | 문제 풀기 / 채점·해설 (틀리면 오답 카드) | ✅ |
+| GET · POST | `/api/flashcards/due` · `/stats` · `/{id}/review` | 복습할 카드 / 현황 / SM-2 평가 | ✅ |
 
 에러 응답 예시 (RFC 9457):
 
@@ -387,15 +406,16 @@ docker compose up --build
 | [OPERATIONS.md](docs/OPERATIONS.md) | 운영자 지정, 주간 점검, 신고 처리, 지표, 비용(크레딧 종료 후), 확장할 때 바꿀 곳 |
 | [EMAIL_AND_DOMAIN.md](docs/EMAIL_AND_DOMAIN.md) | Gmail 로 0원 메일 발송, 도메인 구매·DNS·전환 체크리스트, SPF/DKIM |
 | [SOCIAL_LOGIN.md](docs/SOCIAL_LOGIN.md) | Google·Kakao 로그인 키 발급 |
+| [AI_NOTEBOOK.md](docs/AI_NOTEBOOK.md) | AI 노트북 구조(RAG·검증·오프라인 대체), 비용 한도, 프롬프트, 한계와 다음 단계 |
 | [PERFORMANCE.md](docs/PERFORMANCE.md) | 대용량 데이터 랭킹 성능 측정 방법과 결과, k6 부하 테스트 |
 
 ### 테스트
 
 ```bash
-(cd backend && ./gradlew test)     # 통합(MockMvc + H2 + Flyway) + 단위 + Testcontainers(MySQL, Docker 필요) — 71개
+(cd backend && ./gradlew test)     # 통합(MockMvc + H2 + Flyway) + 단위 + Testcontainers(MySQL, Docker 필요) — 87개
 (cd backend && ./gradlew perfTest) # 대용량 성능 측정 (MySQL 에 기록 60만 건, Docker 필요) → build/perf/RESULTS.md
 (cd frontend && npm test)          # 자세 판정 규칙 등 단위 테스트 — 16개
-(cd frontend && npm run test:e2e)  # Playwright E2E (프로덕션 빌드 + API mock) — 14개
+(cd frontend && npm run test:e2e)  # Playwright E2E (프로덕션 빌드 + API mock) — 15개
 ```
 
 GitHub Actions 가 push / PR 마다 백엔드 테스트와 프론트엔드 lint · 단위 테스트 · build · E2E 를 실행하고, 통과하면 Lightsail 에 자동 배포합니다.
@@ -421,6 +441,9 @@ studyon/
 │     ├─ notification/          # 앱 안 알림 (도메인 이벤트 구독)
 │     ├─ presence/              # 지금 공부 중 (heartbeat)
 │     ├─ report/  admin/        # 신고, 운영자 지표·신고 처리
+│     ├─ ai/                    # Gemini 클라이언트, 하루 AI 사용량 한도
+│     ├─ notebook/              # AI 노트북: 자료·청크·BM25·질문(RAG)·학습 가이드·오프라인 생성
+│     ├─ quiz/  flashcard/      # 문제집 생성·검증·채점, SM-2 간격 반복·오답 카드
 │     ├─ loadtest/              # 대량 데이터 생성기 (JDBC 배치)
 │     └─ video/                 # LiveKit 입장 토큰
 │  └─ src/main/resources/db/migration/   # Flyway
@@ -431,6 +454,7 @@ studyon/
 │     ├─ features/focus/        # 집중 타이머, 휴식 알림, 기록 저장
 │     ├─ features/goal/ coach/ room/  # 목표·잔디, AI 코치 카드, 화상방 채팅·상태 공유
 │     ├─ features/subject/ board/ recommend/ notification/ presence/ report/
+│     ├─ features/notebook/     # 자료·채팅(출처 칩)·스튜디오(가이드·문제집·카드)
 │     ├─ pages/  components/  stores/
 │  └─ e2e/                      # Playwright E2E
 ├─ deploy/                     # 운영 compose, Caddy, LiveKit 설정, 백업 스크립트

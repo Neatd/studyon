@@ -52,6 +52,7 @@ docker compose -f docker-compose.prod.yml exec backend wget -qO- localhost:8080/
 | `studyon_reports_total{type,reason}` | 신고 접수 수 |
 | `studyon_mail_total{result}` | 메일 발송(sent) · 실패(failure) · 로그 대체(logged) |
 | `studyon_coach_generate_seconds` | AI 코치 응답 시간 (AI/RULE 별) |
+| `studyon_ai_call_seconds{feature,outcome}` · `studyon_quiz_generated_total{by}` | AI 노트북 호출 시간·실패, 문제집이 AI/오프라인 중 무엇으로 만들어졌는지 |
 
 ## 5. 비용 (예산 0원 기준)
 
