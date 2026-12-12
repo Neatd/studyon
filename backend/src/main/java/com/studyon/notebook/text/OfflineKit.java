@@ -146,6 +146,12 @@ public final class OfflineKit {
         return out;
     }
 
+    /** 문장과 질문이 겹치는 검색 토큰 수 */
+    public static long overlap(String sentence, String query) {
+        Set<String> q = new HashSet<>(Tokenizer.tokens(query));
+        return Tokenizer.tokens(sentence).stream().distinct().filter(q::contains).count();
+    }
+
     /** 조각 안에서 질문과 낱말이 가장 많이 겹치는 문장 (AI 없이 답할 때 핵심 문장만 보여주기) */
     public static String bestSentence(String chunk, String query) {
         Set<String> q = new HashSet<>(Tokenizer.tokens(query));

@@ -154,8 +154,15 @@ public class NotebookChatService {
                 ? "오늘 AI 사용량을 다 써서, 질문과 가장 관련 있는 구절을 찾아드렸어요.\n\n"
                 : "AI 없이 질문과 가장 관련 있는 구절을 찾아드렸어요.\n\n");
         List<Integer> numbers = new ArrayList<>();
+        long top = -1;
         for (int i = 1; i <= show; i++) {
             String sentence = OfflineKit.bestSentence(passages.chunks().get(i - 1).getContent(), question);
+            long score = OfflineKit.overlap(sentence, question);
+            if (top < 0) {
+                top = score;
+            } else if (score * 3 < top * 2) {
+                continue; // 가장 관련 있는 구절보다 한참 덜 관련된 구절은 빼서 엉뚱한 내용을 줄인다
+            }
             sb.append("• ").append(sentence).append(" [").append(i).append("]\n");
             numbers.add(i);
         }
