@@ -289,3 +289,24 @@ test('스터디에 공유된 문제집을 풀고 스터디원과 순위를 비�
   await expect(board).toContainText('테스터(나)')
   await expect(board).toContainText('스터디원이 많이 틀린 문제')
 })
+
+test('AI 학습 플래너로 7일 계획을 짜고 오늘 블록에서 바로 집중 모드를 시작한다', async ({ page }) => {
+  await mockApi(page)
+  await loginAs(page)
+  await expect(page.getByText('AI 학습 플래너로 이번 주 계획 짜기')).toBeVisible()
+  await page.getByRole('link', { name: '계획 짜기' }).click()
+  await expect(page).toHaveURL(/\/planner$/)
+
+  await page.getByRole('button', { name: '계획 짜기' }).click()
+  await expect(page.getByText(/정보처리기사 D-5/)).toBeVisible()
+  await expect(page.getByText('30/75분')).toBeVisible() // 오늘 실제 공부 시간
+  await expect(page.getByText('오늘', { exact: true })).toBeVisible()
+
+  await page.getByRole('link', { name: '▶ 시작' }).click()
+  await expect(page).toHaveURL(/\/focus\?subject=1$/)
+
+  // 홈에는 오늘의 계획
+  await page.getByRole('link', { name: '홈', exact: true }).first().click()
+  await expect(page.getByText('🗓️ 오늘의 계획')).toBeVisible()
+  await expect(page.getByText('0/1 완료')).toBeVisible()
+})

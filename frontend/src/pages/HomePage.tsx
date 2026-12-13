@@ -6,6 +6,7 @@ import { StudyCard } from '@/components/StudyCard'
 import { CoachCard } from '@/features/coach/CoachCard'
 import { GoalCard } from '@/features/goal/GoalCard'
 import { ReviewCard } from '@/features/notebook/ReviewCard'
+import { TodayPlanCard } from '@/features/planner/TodayPlanCard'
 import { StudyingNow } from '@/features/presence/StudyingNow'
 import { RecommendedStudies } from '@/features/recommend/RecommendedStudies'
 import { ExamCard } from '@/features/subject/ExamCard'
@@ -101,7 +102,8 @@ function Dashboard() {
           <SubjectStatsCard />
           <ExamCard />
         </div>
-        <div className="mt-4">
+        <div className="mt-4 grid gap-4 lg:grid-cols-2">
+          <TodayPlanCard />
           <ReviewCard />
         </div>
         <div className="mt-4">

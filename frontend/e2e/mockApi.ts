@@ -18,6 +18,7 @@ export async function mockApi(page: Page, options: { termsAgreed?: boolean; admi
   // 스터디 7에 김코딩이 공유한 문제집
   let sharedSolved = false
   let guide: unknown = null
+  let plan: unknown = null
   const sharedQuiz = {
     id: 52, notebookId: 99, title: '운영체제 교착상태', difficulty: 'NORMAL', generatedBy: 'AI', createdAt: '2026-12-12T20:00:00', mine: false,
     questions: [{ id: 62, seq: 1, type: 'TRUE_FALSE', question: '상호 배제는 교착상태의 필요조건이다.', choices: ['O', 'X'] }],
@@ -128,6 +129,26 @@ export async function mockApi(page: Page, options: { termsAgreed?: boolean; admi
         goalAchievedDaysThisWeek: 2,
         heatmap: days(84).map((date, i) => ({ date, focusSeconds: i % 3 ? 1800 : 0, level: i % 3 ? 3 : 0 })),
       })
+    }
+    if (path === '/planner' && method === 'GET') return plan ? json(route, 200, plan) : route.fulfill({ status: 204 })
+    if (path === '/planner' && method === 'POST') {
+      const day = (offset: number) => {
+        const d = new Date()
+        d.setDate(d.getDate() + offset)
+        return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+      }
+      plan = {
+        start: day(0), headline: '정보처리기사 D-5 — 이번 주는 알고리즘 70% · 복습 30% 비중으로 짰어요.', generatedBy: 'RULE',
+        createdAt: '2026-12-14T09:00:00', stale: false,
+        days: Array.from({ length: 7 }, (_, i) => ({
+          date: day(i), today: i === 0, plannedMinutes: 90,
+          blocks: [
+            { subjectId: null, subject: '복습 카드', color: null, minutes: 15, kind: 'REVIEW', task: '오늘 복습할 카드 3장', doneMinutes: null },
+            { subjectId: 1, subject: '알고리즘', color: '#6366f1', minutes: 75, kind: 'STUDY', task: '기출·실전 문제 풀이 (D-5)', doneMinutes: i === 0 ? 30 : null },
+          ],
+        })),
+      }
+      return json(route, 200, plan)
     }
     if (path === '/subjects' && method === 'GET') return json(route, 200, [{ id: 1, name: '알고리즘', color: '#6366f1' }])
     if (path === '/subjects/stats') {

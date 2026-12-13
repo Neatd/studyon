@@ -17,6 +17,7 @@ import com.studyon.member.dto.MemberDtos.UpdateGoalRequest;
 import com.studyon.member.dto.MemberDtos.UpdateProfileRequest;
 import com.studyon.notebook.service.NotebookService;
 import com.studyon.notification.domain.NotificationRepository;
+import com.studyon.planner.StudyPlanRepository;
 import com.studyon.post.domain.PostRepository;
 import com.studyon.quiz.service.QuizService;
 import com.studyon.quiz.share.StudyQuizRepository;
@@ -59,6 +60,7 @@ public class MemberService {
     private final FlashcardService flashcardService;
     private final QuizService quizService;
     private final StudyQuizRepository studyQuizRepository;
+    private final StudyPlanRepository studyPlanRepository;
     private final AiUsageRepository aiUsageRepository;
 
     public MemberResponse me(Long memberId) {
@@ -124,6 +126,7 @@ public class MemberService {
         studyLogRepository.deletePostureIssuesByMemberId(memberId);
         studyLogRepository.deleteAllByMemberId(memberId);
         examRepository.deleteAllByMemberId(memberId);
+        studyPlanRepository.deleteAllByMemberId(memberId);
         subjectRepository.deleteAllByMemberId(memberId);
         postRepository.deleteAllByAuthorId(memberId);
         for (Long studyId : ledStudyIds) {

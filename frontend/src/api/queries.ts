@@ -34,6 +34,7 @@ import type {
   StudyLog,
   StudyLogSummary,
   StudyMember,
+  StudyPlan,
   StudySummary,
   Subject,
   SubjectStats,
@@ -75,6 +76,7 @@ export const keys = {
   notebookCards: (id: number) => ['notebooks', id, 'cards'] as const,
   quiz: (id: number) => ['quizzes', id] as const,
   quizShares: (id: number) => ['quizzes', id, 'shares'] as const,
+  planner: ['planner'] as const,
   studyQuizzes: (studyId: number) => ['studies', studyId, 'quizzes'] as const,
   quizLeaderboard: (studyId: number, quizId: number) => ['studies', studyId, 'quizzes', quizId, 'leaderboard'] as const,
   dueCards: (notebookId?: number) => ['flashcards', 'due', notebookId ?? 'all'] as const,
@@ -304,6 +306,12 @@ export const quizQuery = (id: number) =>
     queryKey: keys.quiz(id),
     queryFn: async () => (await api.get<QuizView>(`/quizzes/${id}`)).data,
   })
+
+export const plannerQuery = queryOptions({
+  queryKey: keys.planner,
+  // 아직 없으면 204 → null
+  queryFn: async () => (await api.get<StudyPlan | ''>('/planner')).data || null,
+})
 
 export const quizSharesQuery = (quizId: number) =>
   queryOptions({

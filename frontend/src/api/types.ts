@@ -306,6 +306,36 @@ export interface AdminReport {
 
 export type GeneratedBy = 'AI' | 'OFFLINE'
 
+export type PlanBlockKind = 'STUDY' | 'REVIEW' | 'EXAM'
+
+export interface PlanBlock {
+  subjectId: number | null
+  subject: string
+  color: string | null
+  minutes: number
+  kind: PlanBlockKind
+  task: string
+  /** 오늘 블록만: 오늘 이 과목을 실제로 공부한 분 */
+  doneMinutes: number | null
+}
+
+export interface PlanDay {
+  date: string
+  today: boolean
+  plannedMinutes: number
+  blocks: PlanBlock[]
+}
+
+export interface StudyPlan {
+  start: string
+  headline: string
+  generatedBy: 'AI' | 'RULE'
+  createdAt: string
+  /** 만든 지 7일이 지나 새로 짤 때 */
+  stale: boolean
+  days: PlanDay[]
+}
+
 export interface NotebookSummary {
   id: number
   title: string

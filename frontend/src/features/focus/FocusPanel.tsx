@@ -1,5 +1,6 @@
 import { clsx } from 'clsx'
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { useSearchParams } from 'react-router'
 import { toast } from 'sonner'
 import { getErrorMessage } from '@/api/client'
 import { useRecordStudyLog } from '@/api/mutations'
@@ -113,7 +114,9 @@ export function FocusPanel({
   })
   const record = useRecordStudyLog()
   usePresenceHeartbeat(timer.state === 'running')
-  const [subjectId, setSubjectId] = useState<number | undefined>(undefined)
+  // 플래너에서 "바로 시작"으로 오면 ?subject=과목ID 로 미리 골라 둔다
+  const [searchParams] = useSearchParams()
+  const [subjectId, setSubjectId] = useState<number | undefined>(() => Number(searchParams.get('subject')) || undefined)
 
   // 50분마다 스트레칭 알림
   useEffect(() => {

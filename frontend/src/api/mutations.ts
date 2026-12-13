@@ -24,6 +24,7 @@ import type {
   StudyDetail,
   StudyGuide,
   StudyLog,
+  StudyPlan,
   StudyRequest,
   Subject,
   TokenResponse,
@@ -474,6 +475,14 @@ export function useSubmitQuiz(quizId: number) {
         // 함께 푸는 문제집 순위·정답률
         queryClient.invalidateQueries({ predicate: (q) => q.queryKey[0] === 'studies' && q.queryKey[2] === 'quizzes' }),
       ]),
+  })
+}
+
+export function useGeneratePlan() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async () => (await api.post<StudyPlan>('/planner')).data,
+    onSuccess: (plan) => queryClient.setQueryData(keys.planner, plan),
   })
 }
 
