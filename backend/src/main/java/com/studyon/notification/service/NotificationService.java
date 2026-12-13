@@ -10,6 +10,8 @@ import com.studyon.notification.service.NotificationEvents.GoalAchieved;
 import com.studyon.notification.service.NotificationEvents.PostCreated;
 import com.studyon.notification.service.NotificationEvents.QuizShared;
 import com.studyon.notification.service.NotificationEvents.StudyJoined;
+import com.studyon.push.PushMessage;
+import com.studyon.push.PushService;
 import com.studyon.study.domain.StudyMemberRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -21,7 +23,9 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Clock;
 import java.time.LocalDateTime;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 /**
@@ -40,6 +44,7 @@ public class NotificationService {
 
     private final NotificationRepository notificationRepository;
     private final StudyMemberRepository studyMemberRepository;
+    private final PushService pushService;
     private final Clock clock;
 
     public record NotificationResponse(Long id, NotificationType type, String title, String body, String link,
@@ -91,7 +96,7 @@ public class NotificationService {
                         e.authorNickname() + "님이 글을 올렸어요.",
                         "/posts/" + e.postId(), now))
                 .toList();
-        notificationRepository.saveAll(notifications);
+        store(notifications);
     }
 
     /** 문제집 공유: 공유한 사람을 뺀 스터디원 전원에게 */
@@ -106,7 +111,7 @@ public class NotificationService {
                         e.sharerNickname() + "님이 " + e.questionCount() + "문제를 공유했어요. 첫 도전 점수로 순위가 매겨져요!",
                         "/quizzes/" + e.quizId() + "?study=" + e.studyId(), now))
                 .toList();
-        notificationRepository.saveAll(notifications);
+        store(notifications);
     }
 
     @EventListener
@@ -130,6 +135,16 @@ public class NotificationService {
     }
 
     private void save(Long memberId, NotificationType type, String title, String body, String link) {
-        notificationRepository.save(new Notification(memberId, type, title, body, link, LocalDateTime.now(clock)));
+        store(List.of(new Notification(memberId, type, title, body, link, LocalDateTime.now(clock))));
+    }
+
+    /** 앱 안 알림으로 저장하고, 푸시를 켠 기기에도 보낸다 (커밋 뒤에) */
+    private void store(List<Notification> notifications) {
+        notificationRepository.saveAll(notifications);
+        Map<Long, PushMessage> push = new HashMap<>();
+        for (Notification n : notifications) {
+            push.put(n.getMemberId(), new PushMessage(n.getTitle(), n.getBody(), n.getLink(), n.getType().name()));
+        }
+        pushService.sendAfterCommit(push);
     }
 }

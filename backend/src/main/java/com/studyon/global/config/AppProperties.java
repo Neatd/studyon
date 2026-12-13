@@ -20,8 +20,17 @@ public record AppProperties(
         RateLimit rateLimit,
         Mail mail,
         Admin admin,
-        Ai ai
+        Ai ai,
+        Push push
 ) {
+
+    /**
+     * 웹 푸시. VAPID 키를 비워 두면 서버가 처음 한 번 만들어 DB(app_settings)에 저장해 계속 쓴다.
+     * 키를 바꾸면 기존 구독이 모두 무효가 되므로 한 번 정하면 그대로 둔다.
+     * subject: 푸시 서비스가 문제 시 연락할 주소 (mailto: 또는 https:)
+     */
+    public record Push(String vapidPublicKey, String vapidPrivateKey, String subject) {
+    }
 
     /**
      * AI 노트북(자료 기반 질문·문제집·카드). API 키와 모델은 coach 설정을 함께 쓴다.

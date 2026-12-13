@@ -11,6 +11,7 @@ import { meQuery } from '@/api/queries'
 import type { CategoryCode } from '@/api/types'
 import { CategoryChips } from '@/components/CategoryChips'
 import { Button, Card, Field, Input, PageHeader, PageLoader } from '@/components/ui'
+import { PushSettings } from '@/features/notification/PushSettings'
 
 const profileSchema = z.object({
   nickname: z.string().trim().min(2, '닉네임은 2자 이상이어야 합니다.').max(30),
@@ -43,6 +44,7 @@ export default function MyPage() {
           </p>
         </Card>
       )}
+      <PushSettings />
       <WithdrawSection />
     </div>
   )

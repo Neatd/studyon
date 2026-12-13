@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { clsx } from 'clsx'
 import { useEffect, useRef, useState } from 'react'
-import { useNavigate } from 'react-router'
+import { Link, useNavigate } from 'react-router'
 import { useReadNotification } from '@/api/mutations'
 import { notificationsQuery, unreadCountQuery } from '@/api/queries'
 import type { AppNotification } from '@/api/types'
@@ -91,6 +91,13 @@ export function NotificationBell() {
               <li className="px-4 py-10 text-center text-sm text-slate-400">{list.isPending ? '불러오는 중…' : '아직 알림이 없어요'}</li>
             )}
           </ul>
+          <Link
+            to="/my/profile"
+            onClick={() => setOpen(false)}
+            className="block border-t border-slate-100 px-4 py-2 text-center text-xs text-slate-500 hover:bg-slate-50 hover:text-brand-700"
+          >
+            📲 휴대폰·PC 푸시 알림 설정
+          </Link>
         </div>
       )}
     </div>

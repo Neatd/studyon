@@ -130,6 +130,7 @@ export async function mockApi(page: Page, options: { termsAgreed?: boolean; admi
         heatmap: days(84).map((date, i) => ({ date, focusSeconds: i % 3 ? 1800 : 0, level: i % 3 ? 3 : 0 })),
       })
     }
+    if (path === '/push/config') return json(route, 200, { publicKey: 'BP4z9KsN6nGRTbVYI_c7VJSPQTBtkgcy27mlmlMoZIIgDll6e3vCYLocInmYWAmS6TlzAC8wEqKK6PBru3jl7A8', devices: 0 })
     if (path === '/planner' && method === 'GET') return plan ? json(route, 200, plan) : route.fulfill({ status: 204 })
     if (path === '/planner' && method === 'POST') {
       const day = (offset: number) => {
@@ -182,6 +183,7 @@ export async function mockApi(page: Page, options: { termsAgreed?: boolean; admi
       weeklyGoalMinutes: 600,
     })
     if (path === '/auth/signup' && method === 'POST') return json(route, 201, member)
+    if (path === '/members/me' && method === 'GET') return json(route, 200, member)
     if (path === '/members/me' && method === 'PATCH') {
       Object.assign(member, route.request().postDataJSON())
       return json(route, 200, member)

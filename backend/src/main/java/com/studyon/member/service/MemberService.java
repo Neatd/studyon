@@ -19,6 +19,7 @@ import com.studyon.notebook.service.NotebookService;
 import com.studyon.notification.domain.NotificationRepository;
 import com.studyon.planner.StudyPlanRepository;
 import com.studyon.post.domain.PostRepository;
+import com.studyon.push.PushSubscriptionRepository;
 import com.studyon.quiz.service.QuizService;
 import com.studyon.quiz.share.StudyQuizRepository;
 import com.studyon.report.domain.ReportRepository;
@@ -61,6 +62,7 @@ public class MemberService {
     private final QuizService quizService;
     private final StudyQuizRepository studyQuizRepository;
     private final StudyPlanRepository studyPlanRepository;
+    private final PushSubscriptionRepository pushSubscriptionRepository;
     private final AiUsageRepository aiUsageRepository;
 
     public MemberResponse me(Long memberId) {
@@ -127,6 +129,7 @@ public class MemberService {
         studyLogRepository.deleteAllByMemberId(memberId);
         examRepository.deleteAllByMemberId(memberId);
         studyPlanRepository.deleteAllByMemberId(memberId);
+        pushSubscriptionRepository.deleteAllByMemberId(memberId);
         subjectRepository.deleteAllByMemberId(memberId);
         postRepository.deleteAllByAuthorId(memberId);
         for (Long studyId : ledStudyIds) {

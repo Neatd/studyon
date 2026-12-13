@@ -73,6 +73,7 @@ public enum ErrorCode {
     QUIZ_NOT_FOUND(HttpStatus.NOT_FOUND, "문제집을 찾을 수 없습니다."),
     FLASHCARD_NOT_FOUND(HttpStatus.NOT_FOUND, "카드를 찾을 수 없습니다."),
     QUIZ_GENERATION_FAILED(HttpStatus.BAD_REQUEST, "자료가 너무 짧아 문제를 만들지 못했어요. 자료를 더 올려주세요."),
+    INVALID_PUSH_SUBSCRIPTION(HttpStatus.BAD_REQUEST, "지원하지 않는 푸시 구독이에요. 브라우저를 최신으로 업데이트해 주세요."),
     QUIZ_ALREADY_SHARED(HttpStatus.CONFLICT, "이미 이 스터디에 공유한 문제집이에요."),
     NOT_QUIZ_SHARER(HttpStatus.FORBIDDEN, "공유한 사람이나 스터디장만 공유를 해제할 수 있어요."),
 

@@ -3,8 +3,9 @@
  * - 화면 이동(HTML): 네트워크 우선, 오프라인이면 캐시된 앱 셸 → 새 배포가 바로 반영된다
  * - /assets/* (파일명에 해시가 붙은 JS/CSS): 캐시 우선 → 두 번째 방문부터 즉시 로딩
  * - /api/* 와 다른 출처(LiveKit, MediaPipe 모델 등)는 건드리지 않는다 → 개인 데이터가 캐시에 남지 않음
+ * - 웹 푸시: 서버가 보낸 알림을 띄우고, 누르면 그 화면을 연다 (이미 열린 창이 있으면 그 창으로)
  */
-const VERSION = 'studyon-v1'
+const VERSION = 'studyon-v2'
 const SHELL = ['/', '/favicon.svg', '/manifest.webmanifest', '/icons/icon-192.png']
 
 self.addEventListener('install', (event) => {
@@ -54,4 +55,34 @@ self.addEventListener('fetch', (event) => {
       ),
     )
   }
+})
+
+self.addEventListener('push', (event) => {
+  let data = { title: 'StudyOn', body: '', link: '/', tag: 'studyon' }
+  try {
+    data = { ...data, ...event.data.json() }
+  } catch {
+    if (event.data) data.body = event.data.text()
+  }
+  event.waitUntil(
+    self.registration.showNotification(data.title, {
+      body: data.body,
+      tag: data.tag, // 같은 종류는 하나로 묶어 쌓이지 않게
+      icon: '/icons/icon-192.png',
+      badge: '/icons/icon-192.png',
+      data: { link: data.link },
+    }),
+  )
+})
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close()
+  const target = new URL(event.notification.data?.link || '/', self.location.origin).href
+  event.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((windows) => {
+      const open = windows.find((w) => new URL(w.url).origin === self.location.origin)
+      if (open) return open.navigate(target).then((w) => (w ?? open).focus())
+      return self.clients.openWindow(target)
+    }),
+  )
 })

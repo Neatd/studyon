@@ -310,3 +310,13 @@ test('AI 학습 플래너로 7일 계획을 짜고 오늘 블록에서 바로 �
   await expect(page.getByText('🗓️ 오늘의 계획')).toBeVisible()
   await expect(page.getByText('0/1 완료')).toBeVisible()
 })
+
+test('알림 목록에서 푸시 알림 설정으로 가면 이 기기에서 켤 수 있다', async ({ page }) => {
+  await mockApi(page)
+  await loginAs(page)
+  await page.getByRole('button', { name: /알림/ }).first().click()
+  await page.getByRole('link', { name: /푸시 알림 설정/ }).click()
+  await expect(page).toHaveURL(/\/my\/profile$/)
+  await expect(page.getByRole('heading', { name: '📲 푸시 알림' })).toBeVisible()
+  await expect(page.getByRole('button', { name: '이 기기에서 켜기' })).toBeEnabled()
+})

@@ -96,6 +96,11 @@ app:
     base-url: https://generativelanguage.googleapis.com/v1beta
     timeout: 20s
     daily-limit-per-member: ${COACH_DAILY_LIMIT:3}
+  push:
+    # 비워 두면 서버가 처음 한 번 생성해 DB 에 저장 (한 번 정하면 바꾸지 말 것: 바꾸면 기존 구독이 모두 무효)
+    vapid-public-key: ${VAPID_PUBLIC_KEY:}
+    vapid-private-key: ${VAPID_PRIVATE_KEY:}
+    subject: ${VAPID_SUBJECT:mailto:admin@studyon.app}
   ai:
     daily-limit-per-member: ${AI_DAILY_LIMIT:30}   # 회원당 하루 AI 호출 (질문·문제집·카드 생성 합계)
     timeout: 90s

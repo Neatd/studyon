@@ -46,6 +46,10 @@ services:
       GEMINI_API_KEY: ${GEMINI_API_KEY:-}             # AI 코치·AI 노트북 (비어 있으면 규칙 기반·오프라인 모드)
       GEMINI_MODEL: ${GEMINI_MODEL:-gemini-3.7-flash}
       AI_DAILY_LIMIT: ${AI_DAILY_LIMIT:-30}           # AI 노트북: 회원당 하루 AI 호출 (넘으면 오프라인 모드)
+      # 웹 푸시 VAPID 키: 비워 두면 서버가 처음 한 번 만들어 DB 에 저장 (한 번 정하면 바꾸지 말 것)
+      VAPID_PUBLIC_KEY: ${VAPID_PUBLIC_KEY:-}
+      VAPID_PRIVATE_KEY: ${VAPID_PRIVATE_KEY:-}
+      VAPID_SUBJECT: ${VAPID_SUBJECT:-mailto:admin@studyon.app}
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}           # 소셜 로그인 (비어 있으면 버튼이 안 보임)
       GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
       KAKAO_CLIENT_ID: ${KAKAO_CLIENT_ID:-}
