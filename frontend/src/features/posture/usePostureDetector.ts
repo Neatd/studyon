@@ -3,13 +3,17 @@ import { useCallback, useEffect, useRef, useState, type RefObject } from 'react'
 import {
   averageMetrics,
   computeMetrics,
+  DEFAULT_THRESHOLDS,
   evaluateMetrics,
+  personalizeThresholds,
+  postureQuality,
   postureScore,
   smoothMetrics,
   type PoseLandmark,
   type PostureIssue,
   type PostureMetrics,
   type PostureResult,
+  type PostureThresholds,
 } from './postureRules'
 
 // 설치된 @mediapipe/tasks-vision 버전과 맞춘다 (package.json 참고)
@@ -17,6 +21,11 @@ const WASM_URL = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.3.0/was
 
 /** lite: 가볍고 빠름(약 5MB) / full: 더 정확하지만 무거움(약 10MB) */
 export type PoseModel = 'lite' | 'full'
+/** auto: 성능이 되는 기기는 full 로 시작하고, 추론이 느리면 lite 로 자동 전환 */
+export type PoseModelChoice = PoseModel | 'auto'
+/** auto 모드에서 추론 시간 중앙값이 이보다 길면 lite 로 내린다 (300ms 마다 추론하므로 여유 있게) */
+const AUTO_DOWNGRADE_MS = 60
+const AUTO_SAMPLE_COUNT = 20
 const MODEL_URLS: Record<PoseModel, string> = {
   lite: 'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task',
   full: 'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_full/float16/1/pose_landmarker_full.task',
@@ -52,22 +61,43 @@ function loadLandmarker(model: PoseModel): Promise<PoseLandmarker> {
   return promise
 }
 
-function loadBaseline(): PostureMetrics | null {
+/** 기준 자세 + 그때 잰 흔들림으로 맞춘 개인 기준 */
+interface BaselineProfile {
+  metrics: PostureMetrics
+  thresholds: PostureThresholds
+}
+
+function loadBaseline(): BaselineProfile | null {
   try {
     const raw = localStorage.getItem(BASELINE_STORAGE_KEY)
-    return raw ? (JSON.parse(raw) as PostureMetrics) : null
+    if (!raw) return null
+    const parsed = JSON.parse(raw) as BaselineProfile | PostureMetrics
+    // 예전 버전은 측정값만 저장했다 → 기본 기준과 함께 쓴다
+    if ('metrics' in parsed) return { metrics: parsed.metrics, thresholds: { ...DEFAULT_THRESHOLDS, ...parsed.thresholds } }
+    return { metrics: parsed, thresholds: DEFAULT_THRESHOLDS }
   } catch {
     return null
   }
 }
 
-function saveBaseline(baseline: PostureMetrics | null) {
+function saveBaseline(profile: BaselineProfile | null) {
   try {
-    if (baseline) localStorage.setItem(BASELINE_STORAGE_KEY, JSON.stringify(baseline))
+    if (profile) localStorage.setItem(BASELINE_STORAGE_KEY, JSON.stringify(profile))
     else localStorage.removeItem(BASELINE_STORAGE_KEY)
   } catch {
     // 저장소를 쓸 수 없는 환경이면 이번 세션에서만 사용
   }
+}
+
+function median(values: number[]): number {
+  const sorted = [...values].sort((a, b) => a - b)
+  return sorted[Math.floor(sorted.length / 2)] ?? 0
+}
+
+function initialModel(choice: PoseModelChoice): PoseModel {
+  if (choice !== 'auto') return choice
+  // 코어가 넉넉한 기기는 정확한 모델로 시작 (느리면 아래에서 자동으로 내림)
+  return (navigator.hardwareConcurrency ?? 4) >= 8 ? 'full' : 'lite'
 }
 
 /** 세션 동안 쌓이는 자세 통계 → 학습 기록과 함께 서버에 저장 */
@@ -79,22 +109,34 @@ export interface PostureSessionStats {
 
 interface Options {
   enabled: boolean
-  model?: PoseModel
+  model?: PoseModelChoice
   onWarning?: (issues: PostureIssue[]) => void
 }
 
 export function usePostureDetector(
   videoRef: RefObject<HTMLVideoElement | null>,
-  { enabled, model = 'lite', onWarning }: Options,
+  { enabled, model: choice = 'auto', onWarning }: Options,
 ) {
+  // auto 일 때 실제로 쓰는 모델 (추론이 느리면 lite 로 내려간다)
+  const [downgraded, setDowngraded] = useState(false)
+  const model: PoseModel = choice === 'auto' ? (downgraded ? 'lite' : initialModel('auto')) : choice
   // 마지막으로 로드가 끝난 모델 (모델을 바꾸면 새 모델이 로드될 때까지 준비 중으로 표시)
   const [loadedModel, setLoadedModel] = useState<PoseModel | null>(null)
   const modelReady = loadedModel === model
+  const [inferenceMs, setInferenceMs] = useState<number | null>(null)
+  const [quality, setQuality] = useState<number | null>(null)
+  /** 분 단위 평균 자세 품질 (세션 그래프) */
+  const [timeline, setTimeline] = useState<number[]>([])
+  const minuteRef = useRef<{ start: number; sum: number; n: number } | null>(null)
+  const inferenceSamplesRef = useRef<number[]>([])
+  const activeIssuesRef = useRef<PostureIssue[]>([])
   const [error, setError] = useState<string | null>(null)
   const [result, setResult] = useState<PostureResult>({ status: 'unknown', issues: [] })
   const [landmarks, setLandmarks] = useState<PoseLandmark[] | null>(null)
   const [warnings, setWarnings] = useState(0)
-  const [baseline, setBaseline] = useState<PostureMetrics | null>(loadBaseline)
+  const [profile, setProfile] = useState<BaselineProfile | null>(loadBaseline)
+  const baseline = profile?.metrics ?? null
+  const thresholds = profile?.thresholds ?? DEFAULT_THRESHOLDS
   const [calibrating, setCalibrating] = useState(false)
 
   const smoothedRef = useRef<PostureMetrics | null>(null)
@@ -129,11 +171,25 @@ export function usePostureDetector(
           const elapsed = lastTickRef.current ? Math.min(now - lastTickRef.current, 2000) : 0
           lastTickRef.current = now
 
-          const detection = landmarker.detectForVideo(video, performance.now())
+          const started = performance.now()
+          const detection = landmarker.detectForVideo(video, started)
+          const took = performance.now() - started
+          const samples = inferenceSamplesRef.current
+          samples.push(took)
+          if (samples.length > AUTO_SAMPLE_COUNT) samples.shift()
+          if (samples.length === AUTO_SAMPLE_COUNT) setInferenceMs(Math.round(median(samples)))
+          // auto: 이 기기에서 full 모델이 버거우면 lite 로 (한 번만)
+          if (choice === 'auto' && model === 'full' && samples.length === AUTO_SAMPLE_COUNT && median(samples) > AUTO_DOWNGRADE_MS) {
+            inferenceSamplesRef.current = []
+            setDowngraded(true)
+            return
+          }
+
           const points = detection.landmarks[0] ?? null
+          const world = detection.worldLandmarks?.[0] ?? null
           setLandmarks(points)
 
-          const raw = points ? computeMetrics(points) : null
+          const raw = points ? computeMetrics(points, thresholds.minVisibility, world) : null
           smoothedRef.current = raw ? smoothMetrics(smoothedRef.current, raw) : null
 
           // 기준 자세 보정 중이면 샘플을 모으고, 시간이 지나면 평균으로 확정
@@ -145,15 +201,34 @@ export function usePostureDetector(
               calibrationRef.current = null
               setCalibrating(false)
               if (avg) {
-                setBaseline(avg)
-                saveBaseline(avg)
+                // 기준 자세와 함께, 그동안의 흔들림으로 개인 기준을 맞춘다
+                const next = { metrics: avg, thresholds: personalizeThresholds(calibration.samples) }
+                setProfile(next)
+                saveBaseline(next)
               }
             }
             return
           }
 
-          const next = evaluateMetrics(smoothedRef.current, baseline)
+          const next = evaluateMetrics(smoothedRef.current, baseline, thresholds, activeIssuesRef.current)
+          activeIssuesRef.current = next.issues
           setResult(next)
+
+          // 자세 품질(0~100)과 분 단위 그래프
+          const q = postureQuality(smoothedRef.current, baseline, thresholds)
+          setQuality(q)
+          if (q !== null) {
+            const minute = minuteRef.current ?? { start: now, sum: 0, n: 0 }
+            minute.sum += q
+            minute.n += 1
+            if (now - minute.start >= 60_000) {
+              const avgQ = Math.round(minute.sum / minute.n)
+              setTimeline((t) => [...t.slice(-119), avgQ])
+              minuteRef.current = { start: now, sum: 0, n: 0 }
+            } else {
+              minuteRef.current = minute
+            }
+          }
 
           // 자세 점수용 시간 집계 (판정 가능했던 시간 중 바른 자세였던 시간)
           if (next.status !== 'unknown') {
@@ -186,7 +261,7 @@ export function usePostureDetector(
       cancelled = true
       window.clearInterval(timer)
     }
-  }, [enabled, baseline, videoRef, model])
+  }, [enabled, baseline, thresholds, videoRef, model, choice])
 
   /** 바른 자세로 앉은 상태에서 4초 동안 측정한 평균을 기준 자세로 저장 */
   const calibrate = useCallback(() => {
@@ -195,7 +270,7 @@ export function usePostureDetector(
   }, [])
 
   const clearCalibration = useCallback(() => {
-    setBaseline(null)
+    setProfile(null)
     saveBaseline(null)
   }, [])
 
@@ -210,17 +285,30 @@ export function usePostureDetector(
     statsRef.current = { measuredMs: 0, goodMs: 0, issueCounts: {} }
     badSinceRef.current = null
     warnedRef.current = false
+    activeIssuesRef.current = []
+    minuteRef.current = null
     setWarnings(0)
+    setTimeline([])
     return stats
   }, [warnings])
 
   return {
     modelReady,
+    /** 실제로 쓰고 있는 모델 (auto 면 기기 성능에 따라 정해짐) */
+    activeModel: model,
+    inferenceMs,
+    /** 지금 자세 품질 0~100 */
+    quality,
+    /** 분 단위 평균 자세 품질 */
+    timeline,
+    /** 깊이 정보가 있으면 화면까지의 대략적인 거리(cm) */
+    distanceCm: result.metrics?.distanceCm ?? null,
+    personalized: profile !== null && profile.thresholds !== DEFAULT_THRESHOLDS,
     error,
     result,
     landmarks,
     warnings,
-    calibrated: baseline !== null,
+    calibrated: profile !== null,
     calibrating,
     calibrate,
     clearCalibration,

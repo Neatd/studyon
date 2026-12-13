@@ -20,6 +20,7 @@ public class RuleBasedCoach {
 
     static {
         POSTURE_TIPS.put(PostureIssue.HEAD_DOWN, "모니터 윗부분을 눈높이에 맞추고 턱을 살짝 당겨 보세요.");
+        POSTURE_TIPS.put(PostureIssue.FORWARD_HEAD, "귀가 어깨 바로 위에 오게 앉고, 벽에 뒤통수를 대고 턱 당기기를 10번 해 보세요.");
         POSTURE_TIPS.put(PostureIssue.SHOULDER_TILT, "턱을 괴거나 다리를 꼬지 않았는지 확인해 보세요.");
         POSTURE_TIPS.put(PostureIssue.HEAD_TILT, "모니터를 몸 정면에 두고 고개를 곧게 세워 보세요.");
         POSTURE_TIPS.put(PostureIssue.HEAD_SIDE, "모니터와 키보드를 몸 정면 가운데에 놓아 보세요.");

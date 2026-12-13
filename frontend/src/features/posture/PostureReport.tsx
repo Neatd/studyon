@@ -1,16 +1,7 @@
 import type { StudyLogSummary } from '@/api/types'
 import { Card } from '@/components/ui'
-import type { PostureIssue } from './postureRules'
 
-/** 자세 문제별 교정 팁 */
-const TIPS: Record<PostureIssue, string> = {
-  SHOULDER_TILT: '한쪽 팔로 턱을 괴거나 다리를 꼬지 않았는지 확인해요.',
-  HEAD_TILT: '모니터가 정면에 오도록 위치를 맞춰요.',
-  HEAD_SIDE: '모니터와 키보드를 몸 정면에 두세요.',
-  HEAD_DOWN: '모니터 윗부분이 눈높이에 오게 올리고, 턱을 살짝 당겨요.',
-  TOO_CLOSE: '화면과 50~70cm 정도 거리를 두세요.',
-  SLOUCH: '엉덩이를 의자 깊숙이 넣고 등받이에 기대요.',
-}
+import { ISSUE_GUIDES } from './postureGuides'
 
 /** 최근 7일 자세 리포트: 자세 점수 + 가장 많이 나온 자세 문제 + 교정 팁 */
 export function PostureReport({ summary }: { summary: StudyLogSummary }) {
@@ -43,10 +34,13 @@ export function PostureReport({ summary }: { summary: StudyLogSummary }) {
               </li>
             ))}
           </ul>
-          {top && (
-            <p className="mt-4 rounded-lg bg-brand-50 px-3 py-2 text-sm text-brand-700">
-              💡 {TIPS[top.code]}
-            </p>
+          {top && ISSUE_GUIDES[top.code] && (
+            <div className="mt-4 space-y-2 rounded-lg bg-brand-50 px-3 py-2.5 text-sm text-brand-800">
+              <p>💡 {ISSUE_GUIDES[top.code].tip}</p>
+              <p className="text-brand-700">
+                🙆 <b>{ISSUE_GUIDES[top.code].stretch.name}</b> — {ISSUE_GUIDES[top.code].stretch.how}
+              </p>
+            </div>
           )}
         </>
       )}

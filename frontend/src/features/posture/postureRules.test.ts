@@ -1,8 +1,13 @@
 import { describe, expect, it } from 'vitest'
 import {
   averageMetrics,
+  computeDepthMetrics,
   computeMetrics,
+  DEFAULT_THRESHOLDS,
   evaluateMetrics,
+  personalizeThresholds,
+  postureQuality,
+  type PostureMetrics,
   evaluatePosture,
   postureScore,
   smoothMetrics,
@@ -109,5 +114,102 @@ describe('흔들림 보정 / 점수', () => {
   it('자세 점수는 바른 자세 시간 비율, 5초 미만이면 없음', () => {
     expect(postureScore(45_000, 60_000)).toBe(75)
     expect(postureScore(1_000, 3_000)).toBeNull()
+  })
+})
+
+/** 월드 랜드마크(미터): 어깨 너비 0.4m, 귀는 어깨보다 forward 미터만큼 카메라 쪽 */
+function world(forward: number): PoseLandmark[] {
+  const arr: PoseLandmark[] = Array.from({ length: 33 }, () => ({ x: 0, y: 0, z: 0 }))
+  arr[11] = { x: 0.2, y: -0.4, z: 0 }
+  arr[12] = { x: -0.2, y: -0.4, z: 0 }
+  arr[7] = { x: 0.07, y: -0.6, z: -forward }
+  arr[8] = { x: -0.07, y: -0.6, z: -forward }
+  return arr
+}
+
+const BASE: PostureMetrics = {
+  shoulderTiltDeg: 1,
+  headTiltDeg: 1,
+  headOffsetRatio: 0.05,
+  neckRatio: 0.8,
+  shoulderWidth: 0.3,
+  shoulderY: 0.55,
+  headForward: 0.1,
+  distanceCm: 60,
+}
+
+describe('3D 깊이 지표', () => {
+  it('귀가 어깨보다 앞으로 나올수록 headForward 가 커진다', () => {
+    const upright = computeDepthMetrics(world(0.02), 0.3)
+    const forward = computeDepthMetrics(world(0.12), 0.3)
+    expect(upright.headForward).toBeCloseTo(0.05, 2)
+    expect(forward.headForward).toBeCloseTo(0.3, 2)
+  })
+
+  it('화면 속 어깨가 넓을수록(가까울수록) 거리가 짧게 추정된다', () => {
+    const far = computeDepthMetrics(world(0), 0.5).distanceCm!
+    const near = computeDepthMetrics(world(0), 0.8).distanceCm!
+    expect(far).toBeGreaterThan(near)
+    // 0.4m 어깨가 화면 너비의 절반이면 약 63cm (화각 65°: 화면 폭 = 2·d·tan32.5°)
+    expect(far).toBeGreaterThan(55)
+    expect(far).toBeLessThan(70)
+    expect(near).toBeLessThan(45)
+  })
+
+  it('깊이가 없으면 null', () => {
+    expect(computeDepthMetrics(null, 0.3)).toEqual({ headForward: null, distanceCm: null })
+    expect(computeMetrics(UPRIGHT)?.headForward).toBeNull()
+  })
+})
+
+describe('머리 앞으로 내밂 (FORWARD_HEAD)', () => {
+  it('기준 자세보다 머리가 확실히 앞으로 나오면 경고', () => {
+    expect(evaluateMetrics({ ...BASE, headForward: 0.35 }, BASE).issues).toContain('FORWARD_HEAD')
+    expect(evaluateMetrics({ ...BASE, headForward: 0.2 }, BASE).issues).not.toContain('FORWARD_HEAD')
+  })
+
+  it('기준이 없으면 절대 기준으로 판정', () => {
+    expect(evaluateMetrics({ ...BASE, headForward: 0.6 }).issues).toContain('FORWARD_HEAD')
+    expect(evaluateMetrics({ ...BASE, headForward: 0.3 }).issues).not.toContain('FORWARD_HEAD')
+  })
+})
+
+describe('히스테리시스', () => {
+  it('경고 중인 문제는 기준보다 충분히 좋아져야 풀린다', () => {
+    const almost = { ...BASE, shoulderTiltDeg: 7.5 } // 기준 8° 바로 아래
+    expect(evaluateMetrics(almost, BASE).issues).not.toContain('SHOULDER_TILT')
+    expect(evaluateMetrics(almost, BASE, DEFAULT_THRESHOLDS, ['SHOULDER_TILT']).issues).toContain('SHOULDER_TILT')
+    const better = { ...BASE, shoulderTiltDeg: 6 }
+    expect(evaluateMetrics(better, BASE, DEFAULT_THRESHOLDS, ['SHOULDER_TILT']).issues).not.toContain('SHOULDER_TILT')
+  })
+})
+
+describe('개인 맞춤 기준', () => {
+  it('평소 어깨가 기울어진 체형이면 기준을 넓히되 기본값의 2배를 넘지 않는다', () => {
+    const samples = Array.from({ length: 10 }, (_, i) => ({ ...BASE, shoulderTiltDeg: 7 + (i % 2) }))
+    const t = personalizeThresholds(samples)
+    expect(t.maxShoulderTiltDeg).toBeGreaterThan(DEFAULT_THRESHOLDS.maxShoulderTiltDeg)
+    expect(t.maxShoulderTiltDeg).toBeLessThanOrEqual(DEFAULT_THRESHOLDS.maxShoulderTiltDeg * 2)
+    expect(evaluateMetrics({ ...BASE, shoulderTiltDeg: 9 }, BASE, t).issues).not.toContain('SHOULDER_TILT')
+  })
+
+  it('바른 체형이면 기본 기준 그대로', () => {
+    const samples = Array.from({ length: 10 }, () => BASE)
+    expect(personalizeThresholds(samples).maxShoulderTiltDeg).toBe(DEFAULT_THRESHOLDS.maxShoulderTiltDeg)
+  })
+})
+
+describe('자세 품질 점수', () => {
+  it('바른 자세는 100, 나빠질수록 낮아진다', () => {
+    expect(postureQuality(BASE, BASE)).toBe(100)
+    const bad = postureQuality({ ...BASE, shoulderTiltDeg: 14, headForward: 0.45 }, BASE)!
+    const worse = postureQuality({ ...BASE, shoulderTiltDeg: 20, headForward: 0.6, neckRatio: 0.4 }, BASE)!
+    expect(bad).toBeLessThan(80)
+    expect(worse).toBeLessThan(bad)
+    expect(worse).toBeGreaterThanOrEqual(0)
+  })
+
+  it('측정값이 없으면 null', () => {
+    expect(postureQuality(null)).toBeNull()
   })
 })

@@ -127,7 +127,7 @@ export interface StudyLog {
   postureScore: number | null
 }
 
-export type PostureIssueCode = 'SHOULDER_TILT' | 'HEAD_TILT' | 'HEAD_SIDE' | 'HEAD_DOWN' | 'TOO_CLOSE' | 'SLOUCH'
+export type PostureIssueCode = 'SHOULDER_TILT' | 'HEAD_TILT' | 'HEAD_SIDE' | 'HEAD_DOWN' | 'FORWARD_HEAD' | 'TOO_CLOSE' | 'SLOUCH'
 
 export interface StudyLogSummary {
   todayFocusSeconds: number

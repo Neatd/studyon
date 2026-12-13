@@ -10,7 +10,8 @@ import { formatClock, formatDuration } from '@/lib/format'
 import { PoseOverlay } from '../posture/PoseOverlay'
 import { ISSUE_MESSAGES, type PostureIssue, type PostureStatus } from '../posture/postureRules'
 import { useCamera } from '../posture/useCamera'
-import { usePostureDetector, type PoseModel } from '../posture/usePostureDetector'
+import { ISSUE_GUIDES } from '../posture/postureGuides'
+import { usePostureDetector, type PoseModelChoice } from '../posture/usePostureDetector'
 import { useFocusTimer } from './useFocusTimer'
 
 const MIN_RECORD_SECONDS = 30
@@ -34,12 +35,29 @@ function beep() {
   }
 }
 
-function loadModelChoice(): PoseModel {
+function loadModelChoice(): PoseModelChoice {
   try {
-    return localStorage.getItem(MODEL_STORAGE_KEY) === 'full' ? 'full' : 'lite'
+    const saved = localStorage.getItem(MODEL_STORAGE_KEY)
+    return saved === 'full' || saved === 'lite' ? saved : 'auto'
   } catch {
-    return 'lite'
+    return 'auto'
   }
+}
+
+/** 같은 자세 문제로 이만큼 경고를 받으면 맞춤 스트레칭을 권한다 */
+const STRETCH_AFTER_WARNINGS = 3
+
+/** 분 단위 자세 품질 미니 그래프 */
+function QualitySparkline({ values }: { values: number[] }) {
+  if (values.length < 2) return null
+  const w = 120
+  const h = 28
+  const points = values.map((v, i) => `${(i / (values.length - 1)) * w},${h - (v / 100) * h}`).join(' ')
+  return (
+    <svg width={w} height={h} className="overflow-visible" aria-label={`분 단위 자세 품질 ${values.join(', ')}`}>
+      <polyline points={points} fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" />
+    </svg>
+  )
 }
 
 /** 화상방에서 다른 스터디원에게 보여줄 내 상태 */
@@ -66,13 +84,24 @@ export function FocusPanel({
   const active = timer.state !== 'idle'
   const camera = useCamera(active)
   const [sound, setSound] = useState(true)
-  const [model, setModel] = useState<PoseModel>(loadModelChoice)
+  const [model, setModel] = useState<PoseModelChoice>(loadModelChoice)
+  const warningCountsRef = useRef<Partial<Record<PostureIssue, number>>>({})
   const lastBreakRef = useRef(0)
 
   const onWarning = useCallback(
     (issues: PostureIssue[]) => {
       if (sound) beep()
       toast.warning(issues[0] ? ISSUE_MESSAGES[issues[0]] : '자세를 바르게 해주세요!', { id: 'posture-warning' })
+      // 같은 문제가 반복되면 그 문제에 맞는 스트레칭을 한 번 권한다
+      for (const issue of issues) {
+        const count = (warningCountsRef.current[issue] ?? 0) + 1
+        warningCountsRef.current[issue] = count
+        if (count === STRETCH_AFTER_WARNINGS) {
+          const guide = ISSUE_GUIDES[issue]
+          toast.info(`🙆 ${guide.stretch.name}: ${guide.stretch.how}`, { duration: 15_000, description: guide.tip })
+          break
+        }
+      }
     },
     [sound],
   )
@@ -104,7 +133,7 @@ export function FocusPanel({
     onStateChange?.({ timer: timer.state, posture: sharedPosture, elapsed: elapsedMinute * 60 })
   }, [onStateChange, timer.state, sharedPosture, elapsedMinute])
 
-  const onChangeModel = (next: PoseModel) => {
+  const onChangeModel = (next: PoseModelChoice) => {
     setModel(next)
     try {
       localStorage.setItem(MODEL_STORAGE_KEY, next)
@@ -117,6 +146,7 @@ export function FocusPanel({
     const session = timer.stop()
     const stats = posture.takeSessionStats()
     lastBreakRef.current = 0
+    warningCountsRef.current = {}
     if (!session) return
     if (session.focusSeconds < MIN_RECORD_SECONDS) {
       toast.info(`${MIN_RECORD_SECONDS}초 이상 집중해야 기록돼요.`)
@@ -205,7 +235,30 @@ export function FocusPanel({
             )}
           </ul>
         )}
-        <p className="mt-2 text-xs text-slate-400">이번 세션 자세 경고 {posture.warnings}회</p>
+        {active && timer.state === 'running' && posture.modelReady && (posture.quality !== null || posture.distanceCm !== null) && (
+          <div className="mt-3 flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-xs text-slate-500">
+            {posture.quality !== null && (
+              <span>
+                자세 품질{' '}
+                <b className={clsx('text-sm tabular-nums', posture.quality >= 80 ? 'text-emerald-600' : posture.quality >= 60 ? 'text-amber-600' : 'text-rose-600')}>
+                  {posture.quality}
+                </b>
+              </span>
+            )}
+            {posture.distanceCm !== null && (
+              <span title="카메라 화각을 65°로 가정한 대략적인 값이에요">
+                화면까지 약 <b className={clsx('tabular-nums', posture.distanceCm < 45 ? 'text-rose-600' : 'text-slate-700')}>{posture.distanceCm}cm</b>
+                <span className="text-slate-400"> (권장 50~70)</span>
+              </span>
+            )}
+            <span className="text-brand-500">
+              <QualitySparkline values={posture.timeline} />
+            </span>
+          </div>
+        )}
+        <p className="mt-2 text-xs text-slate-400">
+          이번 세션 자세 경고 {posture.warnings}회{posture.personalized && ' · 내 체형에 맞춘 기준 사용 중'}
+        </p>
       </div>
 
       {(camera.error || posture.error) && (
@@ -257,12 +310,18 @@ export function FocusPanel({
           <Select
             className="w-auto py-1 text-xs"
             value={model}
-            onChange={(e) => onChangeModel(e.target.value as PoseModel)}
+            onChange={(e) => onChangeModel(e.target.value as PoseModelChoice)}
           >
+            <option value="auto">자동 (기기 성능에 맞춤)</option>
             <option value="lite">가볍게 (빠름)</option>
             <option value="full">정확하게 (무거움)</option>
           </Select>
         </label>
+        {active && posture.modelReady && posture.inferenceMs !== null && (
+          <span className="text-xs text-slate-400" title="한 번 자세를 분석하는 데 걸리는 시간">
+            {posture.activeModel === 'full' ? '정확' : '가벼움'} 모델 · {posture.inferenceMs}ms
+          </span>
+        )}
       </div>
     </Card>
   )
