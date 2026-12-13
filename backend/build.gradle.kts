@@ -63,6 +63,11 @@ dependencies {
 
 tasks.withType<Test> {
     useJUnitPlatform()
+    // CI 로그만 보고도 실패 이유(기대값/실제값)를 알 수 있게
+    testLogging {
+        events("failed")
+        exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
+    }
 }
 
 // 일반 테스트에서는 성능 측정(@Tag("perf"))을 빼고, ./gradlew perfTest 로 따로 실행한다

@@ -41,14 +41,19 @@ public class StudyGuide {
     @Column(nullable = false, columnDefinition = "TEXT")
     private String questions;
 
+    /** 마인드맵 ("깊이\t주제" 줄 목록, MindMap.serialize) */
+    @Column(name = "mind_map", columnDefinition = "TEXT")
+    private String mindMap;
+
     @Column(name = "generated_by", nullable = false, length = 10)
     private String generatedBy;
 
     @Column(name = "created_at", nullable = false)
     private LocalDateTime createdAt;
 
-    public StudyGuide(Long notebookId, String summary, String keyPoints, String terms, String questions,
+    public StudyGuide(Long notebookId, String summary, String keyPoints, String terms, String questions, String mindMap,
                       String generatedBy, LocalDateTime createdAt) {
+        this.mindMap = mindMap;
         this.notebookId = notebookId;
         this.summary = summary;
         this.keyPoints = keyPoints;

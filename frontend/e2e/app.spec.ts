@@ -234,6 +234,17 @@ test('AI 노트북: 자료를 올려 질문하고, 문제집을 풀고, 틀린 �
   await expect(page.getByRole('dialog', { name: '출처 원문' })).toContainText('B-Tree')
   await page.getByRole('button', { name: '닫기' }).click()
 
+  // 학습 가이드 → 마인드맵 → 주제를 누르면 그 주제를 물어본다
+  await page.getByRole('button', { name: '학습 가이드 만들기' }).click()
+  await page.getByRole('button', { name: /마인드맵 보기/ }).click()
+  const mindMap = page.getByRole('dialog', { name: '마인드맵' })
+  await expect(mindMap.getByRole('button', { name: 'ACID 물어보기' })).toBeVisible()
+  await mindMap.getByRole('button', { name: '트랜잭션 접기' }).click()
+  await expect(mindMap.getByRole('button', { name: 'ACID 물어보기' })).toHaveCount(0)
+  await mindMap.getByRole('button', { name: 'B-Tree 물어보기' }).click()
+  await expect(mindMap).toHaveCount(0)
+  await expect(page.getByText("'B-Tree'에 대해 자료를 바탕으로 설명해줘")).toBeVisible()
+
   // 문제집 → 오답 → 복습
   await page.getByRole('button', { name: '📝 문제집' }).click()
   await page.getByRole('button', { name: '문제집 만들기' }).click()

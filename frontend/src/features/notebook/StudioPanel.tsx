@@ -10,7 +10,9 @@ import type { Difficulty, NotebookDetail, QuestionType } from '@/api/types'
 import { Button, Card, Input, LinkButton } from '@/components/ui'
 import { formatDate } from '@/lib/format'
 import { ShareQuizPanel } from '@/features/studyquiz/ShareQuizPanel'
+import { AudioSummary } from './AudioSummary'
 import { GeneratedBadge } from './GeneratedBadge'
+import { MindMapView } from './MindMapView'
 
 type Tab = 'guide' | 'quiz' | 'cards'
 
@@ -41,7 +43,7 @@ export function StudioPanel({ notebook, onAsk }: { notebook: NotebookDetail; onA
       {disabled ? (
         <p className="py-8 text-center text-sm text-slate-400">자료를 올리면 만들 수 있어요.</p>
       ) : tab === 'guide' ? (
-        <GuideTab notebookId={notebook.id} onAsk={onAsk} />
+        <GuideTab notebookId={notebook.id} title={notebook.title} onAsk={onAsk} />
       ) : tab === 'quiz' ? (
         <QuizTab notebookId={notebook.id} />
       ) : (
@@ -51,8 +53,9 @@ export function StudioPanel({ notebook, onAsk }: { notebook: NotebookDetail; onA
   )
 }
 
-function GuideTab({ notebookId, onAsk }: { notebookId: number; onAsk: (q: string) => void }) {
+function GuideTab({ notebookId, title, onAsk }: { notebookId: number; title: string; onAsk: (q: string) => void }) {
   const { data: guide, isPending } = useQuery(notebookGuideQuery(notebookId))
+  const [mindMapOpen, setMindMapOpen] = useState(false)
   const generate = useGenerateGuide(notebookId)
   const run = () => generate.mutate(undefined, { onError: (e) => toast.error(getErrorMessage(e)) })
 
@@ -60,7 +63,7 @@ function GuideTab({ notebookId, onAsk }: { notebookId: number; onAsk: (q: string
   if (!guide) {
     return (
       <div className="space-y-3 py-4 text-center">
-        <p className="text-sm text-slate-500">자료 전체를 요약하고 핵심·용어·생각해 볼 질문을 정리해요.</p>
+        <p className="text-sm text-slate-500">자료 전체를 요약하고 핵심·용어·생각해 볼 질문과 마인드맵을 만들어요.</p>
         <Button onClick={run} loading={generate.isPending}>
           학습 가이드 만들기
         </Button>
@@ -75,6 +78,34 @@ function GuideTab({ notebookId, onAsk }: { notebookId: number; onAsk: (q: string
           다시 만들기
         </Button>
       </div>
+      <AudioSummary guide={guide} title={title} />
+      {guide.mindMap ? (
+        <button
+          type="button"
+          onClick={() => setMindMapOpen(true)}
+          className="flex w-full items-center gap-3 rounded-lg border border-brand-200 px-3 py-2.5 text-left hover:bg-brand-50"
+        >
+          <span className="text-xl">🧠</span>
+          <span className="min-w-0 flex-1">
+            <span className="block font-semibold">마인드맵 보기</span>
+            <span className="block truncate text-xs text-slate-500">
+              {guide.mindMap.topic} · {guide.mindMap.children.map((c) => c.topic).join(' · ')}
+            </span>
+          </span>
+        </button>
+      ) : (
+        <p className="rounded-lg bg-slate-50 px-3 py-2 text-xs text-slate-500">가이드를 다시 만들면 마인드맵이 함께 생겨요.</p>
+      )}
+      {mindMapOpen && guide.mindMap && (
+        <MindMapView
+          root={guide.mindMap}
+          onClose={() => setMindMapOpen(false)}
+          onAsk={(q) => {
+            setMindMapOpen(false)
+            onAsk(q)
+          }}
+        />
+      )}
       <section>
         <h3 className="font-bold">요약</h3>
         <p className="mt-1 leading-relaxed text-slate-600">{guide.summary}</p>

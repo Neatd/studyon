@@ -3,10 +3,12 @@ package com.studyon.notebook.service;
 import com.studyon.ai.AiJson;
 import com.studyon.ai.AiQuota;
 import com.studyon.ai.GeminiClient;
+import com.studyon.notebook.domain.Notebook;
 import com.studyon.notebook.domain.SourceChunk;
 import com.studyon.notebook.domain.StudyGuide;
 import com.studyon.notebook.domain.StudyGuideRepository;
 import com.studyon.notebook.service.NotebookContext.Passages;
+import com.studyon.notebook.text.MindMap;
 import com.studyon.notebook.text.OfflineKit;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.event.EventListener;
@@ -39,16 +41,19 @@ public class StudyGuideService {
               "summary": "자료 전체 요약 3~6문장",
               "keyPoints": ["꼭 기억할 핵심 5~10개 (한 문장씩)"],
               "terms": [{"term": "용어", "definition": "자료에 근거한 한 문장 정의"}],
-              "questions": ["이해를 확인하는 생각해 볼 질문 3~5개"]
+              "questions": ["이해를 확인하는 생각해 볼 질문 3~5개"],
+              "mindMap": {"topic": "자료의 중심 주제", "children": [{"topic": "큰 갈래", "children": [{"topic": "세부 개념"}]}]}
             }
             용어는 최대 15개.
+            마인드맵은 자료의 개념 구조를 나타내: 큰 갈래 3~6개, 갈래마다 세부 2~5개, 필요하면 한 단계 더. 각 주제는 15자 안의 명사구.
             """;
 
     public record Term(String term, String definition) {
     }
 
+    /** mindMap: 예전에 만든 가이드는 null (다시 만들면 생긴다) */
     public record GuideResponse(Long id, String summary, List<String> keyPoints, List<Term> terms,
-                                List<String> questions, String generatedBy, LocalDateTime createdAt) {
+                                List<String> questions, MindMap.Node mindMap, String generatedBy, LocalDateTime createdAt) {
         static GuideResponse from(StudyGuide g) {
             List<Term> terms = new ArrayList<>();
             for (String line : lines(g.getTerms())) {
@@ -56,7 +61,7 @@ public class StudyGuideService {
                 terms.add(new Term(kv[0], kv.length > 1 ? kv[1] : ""));
             }
             return new GuideResponse(g.getId(), g.getSummary(), lines(g.getKeyPoints()), terms, lines(g.getQuestions()),
-                    g.getGeneratedBy(), g.getCreatedAt());
+                    MindMap.deserialize(g.getMindMap()).orElse(null), g.getGeneratedBy(), g.getCreatedAt());
         }
 
         private static List<String> lines(String s) {
@@ -78,10 +83,10 @@ public class StudyGuideService {
     }
 
     public GuideResponse generate(Long memberId, Long notebookId) {
-        access.requireOwner(notebookId, memberId);
+        Notebook notebook = access.requireOwner(notebookId, memberId);
         Passages passages = context.spread(notebookId, null, null, BUDGET);
-        StudyGuide guide = (aiQuota.tryAcquire(memberId, "GUIDE") ? ai(notebookId, passages) : Optional.<StudyGuide>empty())
-                .orElseGet(() -> offline(notebookId, passages));
+        StudyGuide guide = (aiQuota.tryAcquire(memberId, "GUIDE") ? ai(notebook, passages) : Optional.<StudyGuide>empty())
+                .orElseGet(() -> offline(notebook, passages));
         guideRepository.deleteByNotebookId(notebookId); // 노트북마다 최신 가이드 하나만
         return GuideResponse.from(guideRepository.save(guide));
     }
@@ -91,7 +96,8 @@ public class StudyGuideService {
         guideRepository.deleteByNotebookId(event.notebookId());
     }
 
-    private Optional<StudyGuide> ai(Long notebookId, Passages passages) {
+    private Optional<StudyGuide> ai(Notebook notebook, Passages passages) {
+        Long notebookId = notebook.getId();
         return gemini.generateJson("guide", SYSTEM, "[자료]\n" + passages.numbered(4000) + "\n이 자료의 학습 가이드를 만들어줘.", 0.3, 4096)
                 .flatMap(AiJson::parseObject)
                 .map(root -> {
@@ -109,12 +115,16 @@ public class StudyGuideService {
                         }
                     }
                     List<String> questions = AiJson.strings(root, "questions", 6, 300);
+                    // 마인드맵 형식이 틀렸으면 그 부분만 규칙 기반으로 (가이드 전체를 버리지 않는다)
+                    MindMap.Node mindMap = MindMap.fromJson(root.get("mindMap"))
+                            .orElseGet(() -> offlineMindMap(notebook, passages));
                     return new StudyGuide(notebookId, summary, join(keyPoints), String.join("\n", terms), join(questions),
-                            "AI", LocalDateTime.now(clock));
+                            MindMap.serialize(mindMap), "AI", LocalDateTime.now(clock));
                 });
     }
 
-    private StudyGuide offline(Long notebookId, Passages passages) {
+    private StudyGuide offline(Notebook notebook, Passages passages) {
+        Long notebookId = notebook.getId();
         List<String> texts = passages.chunks().stream().map(SourceChunk::getContent).toList();
         List<OfflineKit.Keyword> keywords = OfflineKit.keywords(texts, 12);
         List<String> summary = OfflineKit.summarySentences(texts, keywords, 4);
@@ -122,7 +132,12 @@ public class StudyGuideService {
         List<String> terms = keywords.stream().map(k -> oneLine(k.word()) + "\t" + oneLine(k.sentence())).toList();
         List<String> questions = keywords.stream().limit(4).map(k -> k.word() + "(이)란 무엇이고, 왜 중요한가요?").toList();
         return new StudyGuide(notebookId, String.join(" ", summary), join(keyPoints), String.join("\n", terms), join(questions),
-                "OFFLINE", LocalDateTime.now(clock));
+                MindMap.serialize(MindMap.offline(notebook.getTitle(), keywords)), "OFFLINE", LocalDateTime.now(clock));
+    }
+
+    private static MindMap.Node offlineMindMap(Notebook notebook, Passages passages) {
+        List<String> texts = passages.chunks().stream().map(SourceChunk::getContent).toList();
+        return MindMap.offline(notebook.getTitle(), OfflineKit.keywords(texts, 12));
     }
 
     private static String join(List<String> items) {

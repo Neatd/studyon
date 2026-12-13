@@ -17,6 +17,7 @@ export async function mockApi(page: Page, options: { termsAgreed?: boolean; admi
   }
   // 스터디 7에 김코딩이 공유한 문제집
   let sharedSolved = false
+  let guide: unknown = null
   const sharedQuiz = {
     id: 52, notebookId: 99, title: '운영체제 교착상태', difficulty: 'NORMAL', generatedBy: 'AI', createdAt: '2026-12-12T20:00:00', mine: false,
     questions: [{ id: 62, seq: 1, type: 'TRUE_FALSE', question: '상호 배제는 교착상태의 필요조건이다.', choices: ['O', 'X'] }],
@@ -283,7 +284,19 @@ export async function mockApi(page: Page, options: { termsAgreed?: boolean; admi
     if (path === '/notebooks/21/chunks/41') {
       return json(route, 200, { chunkId: 41, sourceTitle: 'DB 요약', page: '', content: '인덱스는 검색 속도를 높이기 위한 자료구조로 주로 B-Tree 를 사용한다.' })
     }
-    if (path === '/notebooks/21/guide' && method === 'GET') return route.fulfill({ status: 204 })
+    if (path === '/notebooks/21/guide' && method === 'GET') return guide ? json(route, 200, guide) : route.fulfill({ status: 204 })
+    if (path === '/notebooks/21/guide' && method === 'POST') {
+      guide = {
+        id: 91, summary: '트랜잭션과 인덱스를 다뤄요. 인덱스는 검색을 빠르게 해요.', keyPoints: ['ACID 를 기억', '인덱스는 쓰기 비용이 든다'],
+        terms: [{ term: '인덱스', definition: '검색 속도를 높이는 자료구조' }], questions: ['인덱스를 언제 쓰면 안 될까?'],
+        mindMap: { topic: 'DB 필기', children: [
+          { topic: '트랜잭션', children: [{ topic: 'ACID', children: [] }, { topic: '격리 수준', children: [] }] },
+          { topic: '인덱스', children: [{ topic: 'B-Tree', children: [] }] },
+        ] },
+        generatedBy: 'AI', createdAt: '2026-12-13T09:01:00',
+      }
+      return json(route, 200, guide)
+    }
     if (path === '/notebooks/21/quizzes' && method === 'GET') return json(route, 200, [])
     if (path === '/notebooks/21/flashcards' && method === 'GET') return json(route, 200, [])
     if (path === '/notebooks/21/quizzes' && method === 'POST') return json(route, 201, quiz)

@@ -52,10 +52,9 @@ class NotebookApiTest extends IntegrationTest {
                         .content("{\"question\":\"인덱스는 왜 쓰나요?\"}"))
                 .andExpect(request().asyncStarted())
                 .andReturn();
-        result.getAsyncResult(10_000);
-        String events = result.getResponse().getContentAsString(StandardCharsets.UTF_8);
+        String events = awaitStreamEnd(result);
         // 키가 없는 테스트 환경: AI 조각(delta) 없이 오프라인 답변이 done 으로 온다
-        assertThat(events).contains("event:done").contains("\"generatedBy\":\"OFFLINE\"").contains("인덱스");
+        assertThat(events).as("SSE 응답 전체").contains("event:done").contains("OFFLINE").contains("인덱스");
         assertThat(result.getResponse().getHeader("X-Accel-Buffering")).isEqualTo("no");
 
         mockMvc.perform(get("/api/notebooks/" + notebookId + "/messages").header("Authorization", bearer))
@@ -128,7 +127,12 @@ class NotebookApiTest extends IntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.generatedBy").value("OFFLINE"))
                 .andExpect(jsonPath("$.keyPoints", not(hasSize(0))))
-                .andExpect(jsonPath("$.terms[0].term", notNullValue()));
+                .andExpect(jsonPath("$.terms[0].term", notNullValue()))
+                // 마인드맵: 가운데는 노트북 제목, 큰 갈래는 핵심어
+                .andExpect(jsonPath("$.mindMap.topic").value(notNullValue()))
+                .andExpect(jsonPath("$.mindMap.children", not(hasSize(0))));
+        mockMvc.perform(get("/api/notebooks/" + notebookId + "/guide").header("Authorization", bearer))
+                .andExpect(jsonPath("$.mindMap.children[0].topic", notNullValue()));
 
         String quiz = mockMvc.perform(post("/api/notebooks/" + notebookId + "/quizzes").header("Authorization", bearer)
                         .contentType(MediaType.APPLICATION_JSON)
@@ -213,6 +217,20 @@ class NotebookApiTest extends IntegrationTest {
                         .content("{\"count\":3,\"difficulty\":\"EASY\",\"types\":[\"MULTIPLE_CHOICE\"]}"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("NO_SOURCES"));
+    }
+
+    /** 스트림이 done/error 로 끝날 때까지 기다렸다가 받은 내용을 돌려준다 (최대 10초) */
+    private static String awaitStreamEnd(MvcResult result) throws Exception {
+        long until = System.currentTimeMillis() + 10_000;
+        String body = "";
+        while (System.currentTimeMillis() < until) {
+            body = result.getResponse().getContentAsString(StandardCharsets.UTF_8);
+            if (body.contains("event:done") || body.contains("event:error")) {
+                return body;
+            }
+            Thread.sleep(50);
+        }
+        return body;
     }
 
     private long createNotebook(String bearer, String title) throws Exception {

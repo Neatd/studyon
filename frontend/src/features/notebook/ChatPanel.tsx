@@ -116,11 +116,11 @@ export function ChatPanel({ notebook, ask }: { notebook: NotebookDetail; ask: As
           aria-label="질문"
         />
         {ask.isPending ? (
-          <Button type="button" variant="secondary" onClick={ask.stop}>
+          <Button type="button" variant="secondary" className="shrink-0" onClick={ask.stop}>
             ■ 멈추기
           </Button>
         ) : (
-          <Button type="submit" disabled={empty || !question.trim()}>
+          <Button type="submit" className="shrink-0" disabled={empty || !question.trim()}>
             보내기
           </Button>
         )}

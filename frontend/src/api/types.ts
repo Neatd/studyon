@@ -370,8 +370,15 @@ export interface StudyGuide {
   keyPoints: string[]
   terms: { term: string; definition: string }[]
   questions: string[]
+  /** 예전에 만든 가이드는 null (다시 만들면 생긴다) */
+  mindMap: MindMapNode | null
   generatedBy: GeneratedBy
   createdAt: string
+}
+
+export interface MindMapNode {
+  topic: string
+  children: MindMapNode[]
 }
 
 export type QuestionType = 'MULTIPLE_CHOICE' | 'TRUE_FALSE' | 'SHORT_ANSWER'
