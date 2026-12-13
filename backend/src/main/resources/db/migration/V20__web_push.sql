@@ -14,6 +14,6 @@ CREATE INDEX idx_push_member ON push_subscriptions (member_id);
 -- 서버가 스스로 만들어 두는 설정 (예: VAPID 키 — 환경변수로 주지 않으면 처음 한 번 생성해 계속 쓴다)
 CREATE TABLE app_settings
 (
-    name  VARCHAR(64) PRIMARY KEY,
-    value TEXT        NOT NULL
+    setting_name  VARCHAR(64) PRIMARY KEY,
+    setting_value TEXT        NOT NULL -- value·name 은 H2 예약어라 피한다
 );

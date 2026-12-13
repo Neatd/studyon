@@ -16,10 +16,10 @@ import lombok.NoArgsConstructor;
 public class AppSetting {
 
     @Id
-    @Column(length = 64)
+    @Column(name = "setting_name", length = 64)
     private String name;
 
-    @Column(nullable = false, columnDefinition = "TEXT")
+    @Column(name = "setting_value", nullable = false, columnDefinition = "TEXT")
     private String value;
 
     public AppSetting(String name, String value) {
