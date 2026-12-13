@@ -3,26 +3,27 @@ import { useAuthStore } from '@/stores/auth'
 import { api } from './client'
 import { keys } from './queries'
 import type {
-  CategoryCode,
-  CoachReport,
   AttemptResult,
+  CategoryCode,
   ChunkView,
+  CoachReport,
   Difficulty,
   Exam,
   Flashcard,
+  Member,
   NotebookChatMessage,
   NotebookSource,
   NotebookSummary,
-  QuestionType,
-  QuizView,
-  ReviewGrade,
-  StudyGuide,
-  Member,
   PostDetail,
   PostureIssueCode,
+  QuestionType,
+  QuizView,
   ReportReason,
   ReportTargetType,
+  ReviewGrade,
+  SharedQuiz,
   StudyDetail,
+  StudyGuide,
   StudyLog,
   StudyRequest,
   Subject,
@@ -491,6 +492,35 @@ export function useSubmitQuiz(quizId: number) {
       Promise.all([
         queryClient.invalidateQueries({ queryKey: ['flashcards'] }),
         queryClient.invalidateQueries({ queryKey: ['notebooks'] }),
+        // 함께 푸는 문제집 순위·정답률
+        queryClient.invalidateQueries({ predicate: (q) => q.queryKey[0] === 'studies' && q.queryKey[2] === 'quizzes' }),
+      ]),
+  })
+}
+
+export function useShareQuiz(quizId: number) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async ({ studyId, message }: { studyId: number; message?: string }) =>
+      (await api.post<SharedQuiz>(`/studies/${studyId}/quizzes`, { quizId, message })).data,
+    onSuccess: (_, { studyId }) =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: keys.quizShares(quizId) }),
+        queryClient.invalidateQueries({ queryKey: keys.studyQuizzes(studyId) }),
+      ]),
+  })
+}
+
+export function useUnshareQuiz() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async ({ studyId, quizId }: { studyId: number; quizId: number }) => {
+      await api.delete(`/studies/${studyId}/quizzes/${quizId}`)
+    },
+    onSuccess: (_, { studyId, quizId }) =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: keys.quizShares(quizId) }),
+        queryClient.invalidateQueries({ queryKey: keys.studyQuizzes(studyId) }),
       ]),
   })
 }

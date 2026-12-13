@@ -8,6 +8,7 @@ import com.studyon.notification.domain.NotificationRepository;
 import com.studyon.notification.domain.NotificationType;
 import com.studyon.notification.service.NotificationEvents.GoalAchieved;
 import com.studyon.notification.service.NotificationEvents.PostCreated;
+import com.studyon.notification.service.NotificationEvents.QuizShared;
 import com.studyon.notification.service.NotificationEvents.StudyJoined;
 import com.studyon.study.domain.StudyMemberRepository;
 import lombok.RequiredArgsConstructor;
@@ -89,6 +90,21 @@ public class NotificationService {
                         "[" + e.studyName() + "] 새 글: " + e.title(),
                         e.authorNickname() + "님이 글을 올렸어요.",
                         "/posts/" + e.postId(), now))
+                .toList();
+        notificationRepository.saveAll(notifications);
+    }
+
+    /** 문제집 공유: 공유한 사람을 뺀 스터디원 전원에게 */
+    @EventListener
+    public void on(QuizShared e) {
+        LocalDateTime now = LocalDateTime.now(clock);
+        List<Notification> notifications = studyMemberRepository.findByStudyIdOrderByJoinedAtAsc(e.studyId()).stream()
+                .map(sm -> sm.getMember().getId())
+                .filter(id -> !id.equals(e.sharerId()))
+                .map(id -> new Notification(id, NotificationType.QUIZ_SHARED,
+                        "[" + e.studyName() + "] 함께 풀 문제집: " + e.quizTitle(),
+                        e.sharerNickname() + "님이 " + e.questionCount() + "문제를 공유했어요. 첫 도전 점수로 순위가 매겨져요!",
+                        "/quizzes/" + e.quizId() + "?study=" + e.studyId(), now))
                 .toList();
         notificationRepository.saveAll(notifications);
     }

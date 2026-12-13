@@ -1,37 +1,40 @@
 import { keepPreviousData, queryOptions } from '@tanstack/react-query'
 import { api } from './client'
 import type {
+  AdminReport,
+  AdminStats,
+  AppNotification,
   Category,
   CategoryCode,
   CoachReport,
+  Exam,
   FeedItem,
+  Flashcard,
+  FlashcardStats,
   GoalStatus,
   Member,
+  NotebookChatMessage,
+  NotebookDetail,
+  NotebookSummary,
   Page,
   PostDetail,
   PostSummary,
+  QuizLeaderboard,
+  QuizShareTarget,
+  QuizSummary,
+  QuizView,
   RankingItem,
   RankingPeriod,
+  RecommendedStudy,
+  ReportStatus,
+  SharedQuiz,
+  StudyBoard,
   StudyDetail,
+  StudyGuide,
   StudyLog,
   StudyLogSummary,
   StudyMember,
   StudySummary,
-  AdminReport,
-  AdminStats,
-  AppNotification,
-  Flashcard,
-  FlashcardStats,
-  NotebookChatMessage,
-  NotebookDetail,
-  NotebookSummary,
-  QuizSummary,
-  QuizView,
-  StudyGuide,
-  ReportStatus,
-  Exam,
-  RecommendedStudy,
-  StudyBoard,
   Subject,
   SubjectStats,
 } from './types'
@@ -71,6 +74,9 @@ export const keys = {
   notebookQuizzes: (id: number) => ['notebooks', id, 'quizzes'] as const,
   notebookCards: (id: number) => ['notebooks', id, 'cards'] as const,
   quiz: (id: number) => ['quizzes', id] as const,
+  quizShares: (id: number) => ['quizzes', id, 'shares'] as const,
+  studyQuizzes: (studyId: number) => ['studies', studyId, 'quizzes'] as const,
+  quizLeaderboard: (studyId: number, quizId: number) => ['studies', studyId, 'quizzes', quizId, 'leaderboard'] as const,
   dueCards: (notebookId?: number) => ['flashcards', 'due', notebookId ?? 'all'] as const,
   cardStats: ['flashcards', 'stats'] as const,
   notifications: ['notifications'] as const,
@@ -297,6 +303,24 @@ export const quizQuery = (id: number) =>
   queryOptions({
     queryKey: keys.quiz(id),
     queryFn: async () => (await api.get<QuizView>(`/quizzes/${id}`)).data,
+  })
+
+export const quizSharesQuery = (quizId: number) =>
+  queryOptions({
+    queryKey: keys.quizShares(quizId),
+    queryFn: async () => (await api.get<QuizShareTarget[]>(`/quizzes/${quizId}/shares`)).data,
+  })
+
+export const studyQuizzesQuery = (studyId: number) =>
+  queryOptions({
+    queryKey: keys.studyQuizzes(studyId),
+    queryFn: async () => (await api.get<SharedQuiz[]>(`/studies/${studyId}/quizzes`)).data,
+  })
+
+export const quizLeaderboardQuery = (studyId: number, quizId: number) =>
+  queryOptions({
+    queryKey: keys.quizLeaderboard(studyId, quizId),
+    queryFn: async () => (await api.get<QuizLeaderboard>(`/studies/${studyId}/quizzes/${quizId}/leaderboard`)).data,
   })
 
 export const dueCardsQuery = (notebookId?: number) =>

@@ -12,8 +12,14 @@ export async function mockApi(page: Page, options: { termsAgreed?: boolean; admi
     reviewed: 0,
   }
   const quiz = {
-    id: 51, notebookId: 21, title: 'DB 핵심 문제', difficulty: 'NORMAL', generatedBy: 'AI', createdAt: '2026-12-13T09:03:00',
+    id: 51, notebookId: 21, title: 'DB 핵심 문제', difficulty: 'NORMAL', generatedBy: 'AI', createdAt: '2026-12-13T09:03:00', mine: true,
     questions: [{ id: 61, seq: 1, type: 'MULTIPLE_CHOICE', question: '동시에 실행되는 트랜잭션이 서로 끼어들지 못하게 하는 성질은?', choices: ['원자성', '일관성', '격리성', '지속성'] }],
+  }
+  // 스터디 7에 김코딩이 공유한 문제집
+  let sharedSolved = false
+  const sharedQuiz = {
+    id: 52, notebookId: 99, title: '운영체제 교착상태', difficulty: 'NORMAL', generatedBy: 'AI', createdAt: '2026-12-12T20:00:00', mine: false,
+    questions: [{ id: 62, seq: 1, type: 'TRUE_FALSE', question: '상호 배제는 교착상태의 필요조건이다.', choices: ['O', 'X'] }],
   }
   const wrongCard = {
     id: 81, notebookId: 21, front: quiz.questions[0].question, back: '정답: 격리성', origin: 'WRONG',
@@ -181,6 +187,33 @@ export async function mockApi(page: Page, options: { termsAgreed?: boolean; admi
           { memberId: 3, nickname: '열공러', role: 'MEMBER', weekSeconds: 39600, todaySeconds: 7200, goalPercent: 110, studyingNow: true, lastStudiedAt: '2026-12-10T22:00:00' },
           { memberId: 1, nickname: '테스터', role: 'MEMBER', weekSeconds: 14400, todaySeconds: 1800, goalPercent: 40, studyingNow: false, lastStudiedAt: '2026-12-10T20:00:00' },
         ],
+      })
+    }
+    if (path === '/studies/7/quizzes' && method === 'GET') {
+      return json(route, 200, [{
+        quizId: 52, title: sharedQuiz.title, difficulty: 'NORMAL', questionCount: 1, sharedById: 2, sharedByNickname: '김코딩',
+        message: '이번 주 OS 범위예요', sharedAt: '2026-12-12T20:00:00', solvedMembers: sharedSolved ? 2 : 1, memberCount: 2,
+        averagePercent: sharedSolved ? 100 : 100, myFirstPercent: sharedSolved ? 100 : null, myBestPercent: sharedSolved ? 100 : null, canUnshare: false,
+      }])
+    }
+    if (path === '/studies/7/quizzes/52/leaderboard') {
+      const others = [{ rank: 1, memberId: 2, nickname: '김코딩', firstPercent: 100, bestPercent: 100, attempts: 1, firstAt: '2026-12-12T20:05:00', me: false }]
+      return json(route, 200, {
+        studyId: 7, studyName: '매일 알고리즘', quizId: 52, quizTitle: sharedQuiz.title, questionCount: 1, memberCount: 2,
+        solved: sharedSolved, averagePercent: 100,
+        ranking: sharedSolved ? [...others, { rank: 1, memberId: 1, nickname: '테스터', firstPercent: 100, bestPercent: 100, attempts: 1, firstAt: '2026-12-13T09:10:00', me: true }] : others,
+        questions: sharedSolved ? [{ questionId: 62, seq: 1, question: sharedQuiz.questions[0].question, correctPercent: 100, solvedCount: 2 }] : [],
+      })
+    }
+    if (path === '/quizzes/52' && method === 'GET') return json(route, 200, sharedQuiz)
+    if (path === '/quizzes/52/attempts' && method === 'POST') {
+      sharedSolved = true
+      return json(route, 201, {
+        attemptId: 72, quizId: 52, title: sharedQuiz.title, score: 1, total: 1, percent: 100, newFlashcards: 0, createdAt: '2026-12-13T09:10:00',
+        results: [{
+          questionId: 62, seq: 1, type: 'TRUE_FALSE', question: sharedQuiz.questions[0].question, choices: ['O', 'X'],
+          yourAnswer: 'O', correctAnswer: 'O', correct: true, explanation: '네 가지 필요조건 중 하나예요.', source: null,
+        }],
       })
     }
     if (path === '/studies/7/members') {

@@ -73,6 +73,8 @@ public enum ErrorCode {
     QUIZ_NOT_FOUND(HttpStatus.NOT_FOUND, "문제집을 찾을 수 없습니다."),
     FLASHCARD_NOT_FOUND(HttpStatus.NOT_FOUND, "카드를 찾을 수 없습니다."),
     QUIZ_GENERATION_FAILED(HttpStatus.BAD_REQUEST, "자료가 너무 짧아 문제를 만들지 못했어요. 자료를 더 올려주세요."),
+    QUIZ_ALREADY_SHARED(HttpStatus.CONFLICT, "이미 이 스터디에 공유한 문제집이에요."),
+    NOT_QUIZ_SHARER(HttpStatus.FORBIDDEN, "공유한 사람이나 스터디장만 공유를 해제할 수 있어요."),
 
     // AI 코치
     COACH_DAILY_LIMIT(HttpStatus.TOO_MANY_REQUESTS, "오늘은 리포트를 더 만들 수 없어요. 내일 다시 시도해주세요."),

@@ -14,6 +14,16 @@ public interface QuizAttemptRepository extends JpaRepository<QuizAttempt, Long> 
 
     List<QuizAttempt> findByQuizIdIn(Collection<Long> quizIds);
 
+    List<QuizAttempt> findByQuizIdAndMemberIdInOrderByIdAsc(Long quizId, Collection<Long> memberIds);
+
+    List<QuizAttempt> findByQuizIdInAndMemberIdInOrderByIdAsc(Collection<Long> quizIds, Collection<Long> memberIds);
+
+    List<QuizAttempt> findByMemberId(Long memberId);
+
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query("delete from QuizAttempt a where a.memberId = :memberId")
+    void deleteByMemberId(@Param("memberId") Long memberId);
+
     @Modifying(clearAutomatically = true, flushAutomatically = true)
     @Query("delete from QuizAttempt a where a.quizId in :quizIds")
     void deleteByQuizIds(@Param("quizIds") Collection<Long> quizIds);

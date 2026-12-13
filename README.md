@@ -27,6 +27,7 @@
 | 📖 과목 · 시험 D-day | 집중 세션마다 과목 지정, 최근 7/30일 과목별 공부 시간·비율, 시험 D-day 카드 |
 | 🏆 랭킹 | 일/주/월 개인·스터디 집중 시간 랭킹 — 기록 60만 건에서 **월간 386ms → 67ms** ([성능 측정](docs/PERFORMANCE.md)) |
 | 👥 스터디 진행 현황 | 스터디장이 정한 1인 주간 목표, 멤버별 이번 주 공부 시간·달성률·지금 공부 중 |
+| 🏆 **함께 푸는 문제집** | AI 노트북에서 만든 문제집을 스터디에 공유 → 스터디원에게 알림, **첫 도전 점수로 순위**(다시 풀면 최고 점수로 표시), 직접 푼 사람에게만 "많이 틀린 문제" 정답률 공개 |
 | 🧭 온보딩 · 추천 · 초대 | 가입 직후 3단계 온보딩, 관심 분야 + 최근 활동량 기반 스터디 추천(추천 이유 표시), 초대 링크(코드 재발급) |
 | 🔔 알림 · 접속 현황 | 스터디 가입·새 글·목표 달성·연속 학습 알림, "지금 N명 공부 중" |
 | 🛡️ 신고 · 운영자 | 글·스터디 신고(3명 신고 시 자동 숨김), 운영자 지표(가입·활성·학습)와 신고 처리 화면 |
@@ -367,7 +368,9 @@ erDiagram
 | GET · POST · PUT · DELETE | `/api/notebooks` · `/{id}` · `/{id}/sources/pdf` · `/{id}/sources/text` | AI 노트북, 자료 올리기(PDF·텍스트) | ✅ |
 | GET · POST | `/api/notebooks/{id}/messages` · `/chunks/{chunkId}` | 자료에 질문하기(출처 포함) / 인용 원문 | ✅ |
 | GET · POST | `/api/notebooks/{id}/guide` · `/quizzes` · `/flashcards` | 학습 가이드 / 문제집 / 카드 만들기 | ✅ |
-| GET · POST | `/api/quizzes/{id}` · `/attempts` | 문제 풀기 / 채점·해설 (틀리면 오답 카드) | ✅ |
+| GET · POST | `/api/quizzes/{id}` · `/attempts` | 문제 풀기 / 채점·해설 (틀리면 오답 카드). 공유된 스터디의 멤버도 가능 | ✅ |
+| GET · POST · DELETE | `/api/studies/{id}/quizzes` · `/{quizId}` | 스터디에 공유된 문제집 / 공유(내 문제집만) / 해제(공유자·스터디장) | ✅ |
+| GET | `/api/studies/{id}/quizzes/{quizId}/leaderboard` · `/api/quizzes/{id}/shares` | 함께 푼 순위·문제별 정답률 / 공유할 수 있는 스터디 | ✅ |
 | GET · POST | `/api/flashcards/due` · `/stats` · `/{id}/review` | 복습할 카드 / 현황 / SM-2 평가 | ✅ |
 
 에러 응답 예시 (RFC 9457):
@@ -427,9 +430,9 @@ docker compose up --build
 ### 테스트
 
 ```bash
-(cd backend && ./gradlew test)     # 통합(MockMvc + H2 + Flyway) + 단위 + Testcontainers(MySQL, Docker 필요) — 87개
+(cd backend && ./gradlew test)     # 통합(MockMvc + H2 + Flyway) + 단위 + Testcontainers(MySQL, Docker 필요) — 92개
 (cd backend && ./gradlew perfTest) # 대용량 성능 측정 (MySQL 에 기록 60만 건, Docker 필요) → build/perf/RESULTS.md
-(cd frontend && npm test)          # 자세 판정 규칙 등 단위 테스트 — 26개
+(cd frontend && npm test)          # 자세 판정 규칙 등 단위 테스트 — 26개 · E2E 16개
 (cd frontend && npm run test:e2e)  # Playwright E2E (프로덕션 빌드 + API mock) — 15개
 ```
 

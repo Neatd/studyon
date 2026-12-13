@@ -253,3 +253,28 @@ test('AI 노트북: 자료를 올려 질문하고, 문제집을 풀고, 틀린 �
   await page.getByRole('button', { name: /알맞음/ }).click()
   await expect(page.getByText('1장 복습 완료!')).toBeVisible()
 })
+
+test('스터디에 공유된 문제집을 풀고 스터디원과 순위를 비교한다', async ({ page }) => {
+  await mockApi(page)
+  await loginAs(page)
+  await page.goto('/studies/7')
+  await page.getByRole('button', { name: '스터디 가입하기' }).click()
+  await page.getByRole('button', { name: '함께 푸는 문제집' }).click()
+  await expect(page.getByText('💬 이번 주 OS 범위예요')).toBeVisible()
+  await expect(page.getByText('1/2명 풀었어요')).toBeVisible()
+
+  await page.getByRole('link', { name: '풀기' }).click()
+  await expect(page).toHaveURL(/\/quizzes\/52\?study=7$/)
+  const board = page.getByRole('region', { name: '스터디 순위' })
+  await expect(board).toContainText('김코딩')
+  await expect(board).toContainText('직접 풀고 나면')
+  // 공유받은 문제집에는 노트북 링크 대신 스터디로 돌아가는 링크
+  await expect(page.getByRole('link', { name: '← 스터디' })).toBeVisible()
+  await expect(page.getByRole('link', { name: '← 노트북' })).toHaveCount(0)
+
+  await page.getByText('O', { exact: true }).click()
+  await page.getByRole('button', { name: '채점하기' }).click()
+  await expect(page.getByText('모두 맞혔어요!', { exact: false })).toBeVisible()
+  await expect(board).toContainText('테스터(나)')
+  await expect(board).toContainText('스터디원이 많이 틀린 문제')
+})

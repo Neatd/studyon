@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { clsx } from 'clsx'
 import { useState } from 'react'
-import { useParams } from 'react-router'
+import { useParams, useSearchParams } from 'react-router'
 import { toast } from 'sonner'
 import { getErrorMessage } from '@/api/client'
 import { useSubmitQuiz } from '@/api/mutations'
@@ -9,19 +9,30 @@ import { quizQuery } from '@/api/queries'
 import type { AttemptResult, QuizQuestion } from '@/api/types'
 import { Button, Card, EmptyState, Input, LinkButton, PageLoader } from '@/components/ui'
 import { GeneratedBadge } from '@/features/notebook/GeneratedBadge'
+import { QuizLeaderboardCard } from '@/features/studyquiz/QuizLeaderboardCard'
 
 const DIFFICULTY = { EASY: '쉬움', NORMAL: '보통', HARD: '어려움' } as const
 
 /** 문제 풀기 → 채점 결과(정답·해설·근거) */
 export default function QuizPage() {
   const id = Number(useParams().id)
+  // 스터디에서 함께 푸는 중이면 ?study=스터디ID → 순위 카드
+  const studyParam = Number(useSearchParams()[0].get('study'))
+  const studyId = Number.isInteger(studyParam) && studyParam > 0 ? studyParam : null
   const { data: quiz, isPending, isError } = useQuery(quizQuery(id))
   const submit = useSubmitQuiz(id)
   const [answers, setAnswers] = useState<Record<number, string>>({})
   const [result, setResult] = useState<AttemptResult | null>(null)
 
   if (isPending) return <PageLoader />
-  if (isError || !quiz) return <EmptyState title="문제집을 찾을 수 없어요" action={<LinkButton to="/notebooks">노트북으로</LinkButton>} />
+  if (isError || !quiz)
+    return (
+      <EmptyState
+        title="문제집을 찾을 수 없어요"
+        description={studyId ? '공유가 해제됐거나, 스터디에서 나갔을 수 있어요.' : undefined}
+        action={<LinkButton to={studyId ? `/studies/${studyId}` : '/notebooks'}>{studyId ? '스터디로' : '노트북으로'}</LinkButton>}
+      />
+    )
 
   const answered = quiz.questions.filter((q) => answers[q.id]?.trim()).length
   const onSubmit = () => {
@@ -42,9 +53,17 @@ export default function QuizPage() {
   return (
     <div className="mx-auto max-w-3xl space-y-5">
       <div>
-        <LinkButton to={`/notebooks/${quiz.notebookId}`} variant="ghost" size="sm">
-          ← 노트북
-        </LinkButton>
+        {studyId ? (
+          <LinkButton to={`/studies/${studyId}`} variant="ghost" size="sm">
+            ← 스터디
+          </LinkButton>
+        ) : (
+          quiz.mine && (
+            <LinkButton to={`/notebooks/${quiz.notebookId}`} variant="ghost" size="sm">
+              ← 노트북
+            </LinkButton>
+          )
+        )}
         <h1 className="mt-2 text-2xl font-bold">{quiz.title}</h1>
         <div className="mt-1 flex items-center gap-2 text-sm text-slate-500">
           {quiz.questions.length}문제 · {DIFFICULTY[quiz.difficulty]} <GeneratedBadge by={quiz.generatedBy} />
@@ -52,6 +71,7 @@ export default function QuizPage() {
       </div>
 
       {result && <ResultSummary result={result} onRetry={retry} />}
+      {studyId && <QuizLeaderboardCard studyId={studyId} quizId={quiz.id} />}
 
       {result
         ? result.results.map((r) => (

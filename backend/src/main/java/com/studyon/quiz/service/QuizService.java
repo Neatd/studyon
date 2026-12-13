@@ -33,6 +33,7 @@ import com.studyon.quiz.service.QuizDtos.QuizView;
 import com.studyon.quiz.service.QuizDtos.SourceRef;
 import com.studyon.quiz.service.QuizEvents.QuizGraded;
 import com.studyon.quiz.service.QuizEvents.WrongAnswer;
+import com.studyon.quiz.share.StudyQuizRepository;
 import io.micrometer.core.instrument.MeterRegistry;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.ApplicationEventPublisher;
@@ -55,6 +56,7 @@ import java.util.stream.Collectors;
 /**
  * 자료로 문제집 만들기 → 풀기 → 채점·해설(출처 포함) → 틀린 문제는 오답노트로.
  * AI 가 만든 문제는 QuizParser 로 검증하고, 요청 수의 60% 이상이 통과하지 못하면 규칙 기반 빈칸 문제로 대체한다.
+ * 만든 사람 외에는, 그 문제집이 공유된 스터디의 멤버만 풀 수 있다 (문제·해설·근거 구절까지 보인다).
  */
 @Service
 @RequiredArgsConstructor
@@ -84,6 +86,7 @@ public class QuizService {
     private final QuizAttemptRepository attemptRepository;
     private final QuizAttemptAnswerRepository answerRepository;
     private final SourceChunkRepository chunkRepository;
+    private final StudyQuizRepository studyQuizRepository;
     private final NotebookSourceRepository sourceRepository;
     private final AiQuota aiQuota;
     private final GeminiClient gemini;
@@ -117,7 +120,7 @@ public class QuizService {
         }
         questionRepository.saveAll(saved);
         meterRegistry.counter("studyon.quiz.generated", "by", generatedBy).increment();
-        return view(quiz, saved);
+        return view(quiz, saved, memberId);
     }
 
     record Generated(String title, List<GeneratedQuestion> questions) {
@@ -170,12 +173,12 @@ public class QuizService {
 
     @Transactional(readOnly = true)
     public QuizView get(Long memberId, Long quizId) {
-        Quiz quiz = owned(memberId, quizId);
-        return view(quiz, questionRepository.findByQuizIdOrderBySeqAsc(quizId));
+        Quiz quiz = viewable(memberId, quizId);
+        return view(quiz, questionRepository.findByQuizIdOrderBySeqAsc(quizId), memberId);
     }
 
     public AttemptResult submit(Long memberId, Long quizId, Map<Long, String> answers) {
-        Quiz quiz = owned(memberId, quizId);
+        Quiz quiz = viewable(memberId, quizId);
         List<QuizQuestion> questions = questionRepository.findByQuizIdOrderBySeqAsc(quizId);
         int score = 0;
         List<Boolean> marks = new ArrayList<>();
@@ -199,7 +202,9 @@ public class QuizService {
         }
         answerRepository.saveAll(rows);
         WrongNoteCounter counter = new WrongNoteCounter();
-        events.publishEvent(new QuizGradedWithCounter(new QuizGraded(memberId, quiz.getNotebookId(), quizId, wrong), counter));
+        // 공유받은 문제집에서 틀린 문제는 노트북에 묶지 않은 내 카드로 (만든 사람이 노트북을 지워도 내 복습 카드는 남는다)
+        Long cardNotebookId = quiz.getMemberId().equals(memberId) ? quiz.getNotebookId() : null;
+        events.publishEvent(new QuizGradedWithCounter(new QuizGraded(memberId, cardNotebookId, quizId, wrong), counter));
         meterRegistry.summary("studyon.quiz.score_percent").record(percent(score, questions.size()));
         return result(quiz, attempt, questions, rows, counter.created);
     }
@@ -218,9 +223,9 @@ public class QuizService {
 
     @Transactional(readOnly = true)
     public AttemptResult attempt(Long memberId, Long quizId, Long attemptId) {
-        Quiz quiz = owned(memberId, quizId);
+        Quiz quiz = viewable(memberId, quizId);
         QuizAttempt attempt = attemptRepository.findById(attemptId)
-                .filter(a -> a.getQuizId().equals(quizId))
+                .filter(a -> a.getQuizId().equals(quizId) && a.getMemberId().equals(memberId))
                 .orElseThrow(() -> new BusinessException(ErrorCode.QUIZ_NOT_FOUND));
         return result(quiz, attempt, questionRepository.findByQuizIdOrderBySeqAsc(quizId), answerRepository.findByAttemptId(attemptId), 0);
     }
@@ -245,8 +250,18 @@ public class QuizService {
             answerRepository.deleteByAttemptIds(attemptIds);
         }
         attemptRepository.deleteByQuizIds(quizIds);
+        studyQuizRepository.deleteByQuizIds(quizIds);
         questionRepository.deleteByQuizIds(quizIds);
         quizRepository.deleteAllById(quizIds);
+    }
+
+    /** 탈퇴: 다른 사람이 공유한 문제집에 남긴 내 풀이까지 지운다 (내 문제집은 노트북 삭제 때 함께 지워짐) */
+    public void deleteAttemptsOf(Long memberId) {
+        List<Long> attemptIds = attemptRepository.findByMemberId(memberId).stream().map(QuizAttempt::getId).toList();
+        if (!attemptIds.isEmpty()) {
+            answerRepository.deleteByAttemptIds(attemptIds);
+        }
+        attemptRepository.deleteByMemberId(memberId);
     }
 
     private AttemptResult result(Quiz quiz, QuizAttempt attempt, List<QuizQuestion> questions, List<QuizAttemptAnswer> answers, int newCards) {
@@ -270,10 +285,22 @@ public class QuizService {
                 percent(attempt.getScore(), attempt.getTotal()), newCards, results, attempt.getCreatedAt());
     }
 
-    private QuizView view(Quiz quiz, List<QuizQuestion> questions) {
+    private QuizView view(Quiz quiz, List<QuizQuestion> questions, Long memberId) {
         return new QuizView(quiz.getId(), quiz.getNotebookId(), quiz.getTitle(), quiz.getDifficulty(), quiz.getGeneratedBy(),
                 questions.stream().map(q -> new QuestionView(q.getId(), q.getSeq(), q.getType(), q.getQuestion(), q.choiceList())).toList(),
-                quiz.getCreatedAt());
+                quiz.getCreatedAt(), quiz.getMemberId().equals(memberId));
+    }
+
+    /** 만든 사람이거나, 이 문제집이 공유된 스터디의 멤버 */
+    private Quiz viewable(Long memberId, Long quizId) {
+        return quizRepository.findById(quizId)
+                .filter(q -> q.getMemberId().equals(memberId) || studyQuizRepository.isSharedTo(quizId, memberId))
+                .orElseThrow(() -> new BusinessException(ErrorCode.QUIZ_NOT_FOUND));
+    }
+
+    /** 공유 기능에서 사용: 내가 만든 문제집 */
+    public Quiz requireOwned(Long memberId, Long quizId) {
+        return owned(memberId, quizId);
     }
 
     private Quiz owned(Long memberId, Long quizId) {

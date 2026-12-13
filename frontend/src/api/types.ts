@@ -223,7 +223,7 @@ export interface RecommendedStudy {
 
 // ── 알림 / 접속 ───────────────────────────────────────
 
-export type NotificationType = 'STUDY_JOINED' | 'NEW_POST' | 'GOAL_ACHIEVED' | 'STREAK'
+export type NotificationType = 'STUDY_JOINED' | 'NEW_POST' | 'GOAL_ACHIEVED' | 'STREAK' | 'QUIZ_SHARED'
 
 export interface AppNotification {
   id: number
@@ -406,6 +406,65 @@ export interface QuizView {
   generatedBy: GeneratedBy
   questions: QuizQuestion[]
   createdAt: string
+  /** 내가 만든 문제집인지 (아니면 스터디에서 공유받은 것) */
+  mine: boolean
+}
+
+/** 스터디에 공유된 문제집 */
+export interface SharedQuiz {
+  quizId: number
+  title: string
+  difficulty: Difficulty
+  questionCount: number
+  sharedById: number
+  sharedByNickname: string
+  message: string | null
+  sharedAt: string
+  solvedMembers: number
+  memberCount: number
+  averagePercent: number | null
+  myFirstPercent: number | null
+  myBestPercent: number | null
+  canUnshare: boolean
+}
+
+export interface QuizRankEntry {
+  rank: number
+  memberId: number
+  nickname: string
+  firstPercent: number
+  bestPercent: number
+  attempts: number
+  firstAt: string
+  me: boolean
+}
+
+export interface QuizQuestionStat {
+  questionId: number
+  seq: number
+  question: string
+  correctPercent: number
+  solvedCount: number
+}
+
+export interface QuizLeaderboard {
+  studyId: number
+  studyName: string
+  quizId: number
+  quizTitle: string
+  questionCount: number
+  memberCount: number
+  solved: boolean
+  averagePercent: number | null
+  ranking: QuizRankEntry[]
+  /** 직접 풀어 본 뒤에만 채워진다 */
+  questions: QuizQuestionStat[]
+}
+
+export interface QuizShareTarget {
+  studyId: number
+  studyName: string
+  shared: boolean
 }
 
 export interface QuestionResult {

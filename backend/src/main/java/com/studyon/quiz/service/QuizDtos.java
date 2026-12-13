@@ -34,8 +34,9 @@ public final class QuizDtos {
     public record QuestionView(Long id, int seq, QuestionType type, String question, List<String> choices) {
     }
 
+    /** mine: 내가 만든 문제집인지 (아니면 스터디에서 공유받은 것 → 노트북 링크·삭제 숨김) */
     public record QuizView(Long id, Long notebookId, String title, Difficulty difficulty, String generatedBy,
-                           List<QuestionView> questions, LocalDateTime createdAt) {
+                           List<QuestionView> questions, LocalDateTime createdAt, boolean mine) {
     }
 
     public record SubmitRequest(@NotNull Map<Long, String> answers) {

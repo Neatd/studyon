@@ -10,9 +10,9 @@ import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-class TextProcessingTest {
+public class TextProcessingTest {
 
-    static final List<String> DB_NOTES = List.of(
+    public static final List<String> DB_NOTES = List.of(
             "트랜잭션은 데이터베이스의 상태를 변화시키는 논리적 작업 단위이다. 트랜잭션은 원자성, 일관성, 격리성, 지속성을 만족해야 한다. 원자성은 트랜잭션의 연산이 모두 반영되거나 전혀 반영되지 않아야 한다는 성질이다.",
             "격리성은 동시에 실행되는 트랜잭션들이 서로의 연산에 끼어들지 못하게 하는 성질이다. 지속성은 완료된 트랜잭션의 결과가 영구적으로 반영되어야 한다는 성질이다. 교착상태는 두 트랜잭션이 서로의 잠금을 기다리는 상황이다.",
             "정규화는 데이터의 중복을 줄이고 이상 현상을 막기 위해 릴레이션을 분해하는 과정이다. 제1정규형은 모든 속성이 원자값을 가지는 상태이다. 인덱스는 검색 속도를 높이기 위한 자료구조로 주로 B-Tree 를 사용한다. 인덱스는 삽입과 삭제 비용을 늘린다.",

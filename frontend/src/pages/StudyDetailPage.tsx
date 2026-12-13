@@ -10,6 +10,7 @@ import type { StudyDetail } from '@/api/types'
 import { Pagination } from '@/components/Pagination'
 import { StudyBoardPanel } from '@/features/board/StudyBoardPanel'
 import { ReportButton } from '@/features/report/ReportButton'
+import { StudyQuizPanel } from '@/features/studyquiz/StudyQuizPanel'
 import { Badge, Button, Card, EmptyState, LinkButton, PageLoader } from '@/components/ui'
 import { formatDate, formatDateTime } from '@/lib/format'
 import { useAuthStore } from '@/stores/auth'
@@ -114,10 +115,11 @@ function StudyHeader({ study }: { study: StudyDetail }) {
 }
 
 function StudyTabs({ study }: { study: StudyDetail }) {
-  const [tab, setTab] = useState<'board' | 'posts' | 'members'>(study.myRole ? 'board' : 'members')
+  const [tab, setTab] = useState<'board' | 'quizzes' | 'posts' | 'members'>(study.myRole ? 'board' : 'members')
   const tabs = study.myRole
     ? ([
         ['board', '진행 현황'],
+        ['quizzes', '함께 푸는 문제집'],
         ['posts', '게시판'],
         ['members', `멤버 ${study.memberCount}`],
       ] as const)
@@ -142,6 +144,7 @@ function StudyTabs({ study }: { study: StudyDetail }) {
         ))}
       </div>
       {tab === 'board' && <StudyBoardPanel study={study} />}
+      {tab === 'quizzes' && <StudyQuizPanel study={study} />}
       {tab === 'posts' && <PostList study={study} />}
       {tab === 'members' && <MemberList studyId={study.id} />}
     </div>

@@ -15,6 +15,10 @@ public final class NotificationEvents {
     public record PostCreated(Long studyId, String studyName, Long postId, Long authorId, String authorNickname, String title) {
     }
 
+    public record QuizShared(Long studyId, String studyName, Long quizId, String quizTitle, int questionCount,
+                             Long sharerId, String sharerNickname) {
+    }
+
     public record GoalAchieved(Long memberId, int goalMinutes, int streakDays) {
     }
 }

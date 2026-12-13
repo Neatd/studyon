@@ -8,6 +8,7 @@ import com.studyon.member.domain.Member;
 import com.studyon.member.domain.MemberRepository;
 import com.studyon.notification.service.NotificationEvents.StudyJoined;
 import com.studyon.post.domain.PostRepository;
+import com.studyon.quiz.share.StudyQuizRepository;
 import com.studyon.study.domain.Study;
 import com.studyon.study.domain.StudyMember;
 import com.studyon.study.domain.StudyMemberRepository;
@@ -43,6 +44,7 @@ public class StudyService {
 
     private final StudyRepository studyRepository;
     private final StudyMemberRepository studyMemberRepository;
+    private final StudyQuizRepository studyQuizRepository;
     private final MemberRepository memberRepository;
     private final PostRepository postRepository;
     private final StudyLogRepository studyLogRepository;
@@ -112,6 +114,7 @@ public class StudyService {
     public void delete(Long studyId, Long memberId) {
         Study study = studyAccess.requireLeader(studyId, memberId);
         postRepository.deleteAllByStudyId(studyId);
+        studyQuizRepository.deleteAllByStudyId(studyId);
         studyLogRepository.detachStudy(studyId);
         studyMemberRepository.deleteAllByStudyId(studyId);
         studyRepository.deleteById(study.getId());
@@ -212,6 +215,7 @@ public class StudyService {
         if (membership.isLeader()) {
             throw new BusinessException(ErrorCode.LEADER_CANNOT_LEAVE);
         }
+        studyQuizRepository.deleteByStudyIdAndSharedBy(studyId, memberId);
         studyMemberRepository.delete(membership);
         study.decreaseMemberCount();
     }

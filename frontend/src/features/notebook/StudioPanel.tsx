@@ -9,6 +9,7 @@ import { dueCardsQuery, notebookCardsQuery, notebookGuideQuery, notebookQuizzesQ
 import type { Difficulty, NotebookDetail, QuestionType } from '@/api/types'
 import { Button, Card, Input, LinkButton } from '@/components/ui'
 import { formatDate } from '@/lib/format'
+import { ShareQuizPanel } from '@/features/studyquiz/ShareQuizPanel'
 import { GeneratedBadge } from './GeneratedBadge'
 
 type Tab = 'guide' | 'quiz' | 'cards'
@@ -133,6 +134,8 @@ const DIFFICULTIES: [Difficulty, string][] = [
 
 function QuizTab({ notebookId }: { notebookId: number }) {
   const { data: quizzes = [] } = useQuery(notebookQuizzesQuery(notebookId))
+  // 스터디 공유 패널을 펼친 문제집
+  const [sharing, setSharing] = useState<number | null>(null)
   const generate = useGenerateQuiz(notebookId)
   const navigate = useNavigate()
   const [count, setCount] = useState(10)
@@ -195,17 +198,31 @@ function QuizTab({ notebookId }: { notebookId: number }) {
       <ul className="space-y-1.5">
         {quizzes.map((q) => (
           <li key={q.id}>
-            <Link to={`/quizzes/${q.id}`} className="flex items-center gap-2 rounded-lg px-2 py-2 hover:bg-slate-50">
-              <span className="min-w-0 flex-1">
-                <span className="block truncate font-medium">{q.title}</span>
-                <span className="text-[11px] text-slate-400">
-                  {q.questionCount}문제 · {formatDate(q.createdAt)} {q.attempts > 0 && `· ${q.attempts}회 풀이`}
+            <div className="flex items-center">
+              <Link to={`/quizzes/${q.id}`} className="flex min-w-0 flex-1 items-center gap-2 rounded-lg px-2 py-2 hover:bg-slate-50">
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate font-medium">{q.title}</span>
+                  <span className="text-[11px] text-slate-400">
+                    {q.questionCount}문제 · {formatDate(q.createdAt)} {q.attempts > 0 && `· ${q.attempts}회 풀이`}
+                  </span>
                 </span>
-              </span>
-              {q.bestScore !== null && (
-                <span className={clsx('text-sm font-bold', q.bestScore >= 80 ? 'text-emerald-600' : 'text-slate-500')}>{q.bestScore}점</span>
-              )}
-            </Link>
+                {q.bestScore !== null && (
+                  <span className={clsx('text-sm font-bold', q.bestScore >= 80 ? 'text-emerald-600' : 'text-slate-500')}>{q.bestScore}점</span>
+                )}
+              </Link>
+              <button
+                type="button"
+                className={clsx(
+                  'shrink-0 rounded-md px-2 py-1 text-[11px] font-semibold transition',
+                  sharing === q.id ? 'bg-brand-100 text-brand-700' : 'text-slate-400 hover:bg-slate-100 hover:text-brand-700',
+                )}
+                onClick={() => setSharing((cur) => (cur === q.id ? null : q.id))}
+                aria-expanded={sharing === q.id}
+              >
+                👥 공유
+              </button>
+            </div>
+            {sharing === q.id && <ShareQuizPanel quizId={q.id} />}
           </li>
         ))}
       </ul>
