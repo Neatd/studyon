@@ -263,7 +263,7 @@ export async function mockApi(page: Page, options: { termsAgreed?: boolean; admi
       return json(route, 201, source)
     }
     if (path === '/notebooks/21/messages' && method === 'GET') return json(route, 200, nb.messages)
-    if (path === '/notebooks/21/messages' && method === 'POST') {
+    if ((path === '/notebooks/21/messages' || path === '/notebooks/21/messages/stream') && method === 'POST') {
       const { question } = route.request().postDataJSON() as { question: string }
       nb.messages.push({ id: nb.messages.length + 1, role: 'USER', content: question, citations: [], generatedBy: null, createdAt: '2026-12-13T09:02:00' })
       const answer = {
@@ -272,6 +272,12 @@ export async function mockApi(page: Page, options: { termsAgreed?: boolean; admi
         citations: [{ index: 1, chunkId: 41, sourceId: 31, sourceTitle: 'DB 요약', page: '', excerpt: '인덱스는 검색 속도를…' }],
       }
       nb.messages.push(answer)
+      if (path.endsWith('/stream')) {
+        // 실제 서버처럼 글 조각(delta) 몇 개 뒤에 인용이 검증된 최종 답변(done)
+        const deltas = ['인덱스는 검색 속도를 ', '높이기 위한 자료구조예요 [1]. ', '대신 삽입·삭제 비용이 늘어요 [1].']
+        const body = deltas.map((t) => `event:delta\ndata:${JSON.stringify({ t })}\n\n`).join('') + `event:done\ndata:${JSON.stringify(answer)}\n\n`
+        return route.fulfill({ status: 200, contentType: 'text/event-stream', body })
+      }
       return json(route, 200, answer)
     }
     if (path === '/notebooks/21/chunks/41') {

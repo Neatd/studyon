@@ -21,7 +21,7 @@
 | 🧍 실시간 자세 감지 | MediaPipe Pose 로 **브라우저 내 추론** — 7가지 자세 문제 판정(**3D 깊이로 머리 앞으로 내밂** 포함), 화면 거리(cm) 추정, 개인 맞춤 기준, 히스테리시스, 실시간 자세 품질 0~100과 분 단위 그래프, 문제별 스트레칭 안내, 기기 성능에 맞춘 모델 자동 선택 |
 | ⏱️ 학습 기록 | 집중 타이머(일시정지 제외), **세션 자세 점수**, 자세 문제별 횟수, 50분 휴식 알림, 오늘/7일 통계와 자세 리포트 |
 | 🎯 목표 · 연속 학습 | 하루 목표 시간과 달성률, 🔥 연속 학습일, 12주 잔디 캘린더 |
-| 📚 **AI 노트북** | PDF·텍스트 자료를 올리면 **자료에 근거해 출처(쪽 번호)를 달아 답변**, 학습 가이드(요약·핵심·용어), **문제집**(객관식·OX·단답, 난이도·주제 선택) 생성·채점·해설 ([설계](docs/AI_NOTEBOOK.md)) |
+| 📚 **AI 노트북** | PDF·텍스트 자료를 올리면 **자료에 근거해 출처(쪽 번호)를 달아 답변**(글자가 만들어지는 대로 **스트리밍**, 멈추기 가능), 학습 가이드(요약·핵심·용어), **문제집**(객관식·OX·단답, 난이도·주제 선택) 생성·채점·해설 ([설계](docs/AI_NOTEBOOK.md)) |
 | 🔁 간격 반복 복습 | SM-2 플래시카드, **틀린 문제는 자동으로 오답 카드**, 키보드로 빠르게 복습, 대시보드 "오늘 복습 N장" |
 | 🤖 AI 학습 코치 | 최근 7일 기록을 **Gemini** 가 분석한 주간 리포트 (출력 검증 + 실패 시 규칙 기반 대체, 하루 횟수 제한) |
 | 📖 과목 · 시험 D-day | 집중 세션마다 과목 지정, 최근 7/30일 과목별 공부 시간·비율, 시험 D-day 카드 |
@@ -367,6 +367,7 @@ erDiagram
 | GET · POST | `/api/admin/stats` · `/reports` · `/reports/{id}/resolve` | 운영 지표 / 신고 처리 | 운영자 |
 | GET · POST · PUT · DELETE | `/api/notebooks` · `/{id}` · `/{id}/sources/pdf` · `/{id}/sources/text` | AI 노트북, 자료 올리기(PDF·텍스트) | ✅ |
 | GET · POST | `/api/notebooks/{id}/messages` · `/chunks/{chunkId}` | 자료에 질문하기(출처 포함) / 인용 원문 | ✅ |
+| POST | `/api/notebooks/{id}/messages/stream` | 자료에 질문하기 — SSE 스트리밍 (`delta` 조각 → `done` 최종 답변) | ✅ |
 | GET · POST | `/api/notebooks/{id}/guide` · `/quizzes` · `/flashcards` | 학습 가이드 / 문제집 / 카드 만들기 | ✅ |
 | GET · POST | `/api/quizzes/{id}` · `/attempts` | 문제 풀기 / 채점·해설 (틀리면 오답 카드). 공유된 스터디의 멤버도 가능 | ✅ |
 | GET · POST · DELETE | `/api/studies/{id}/quizzes` · `/{quizId}` | 스터디에 공유된 문제집 / 공유(내 문제집만) / 해제(공유자·스터디장) | ✅ |
@@ -430,9 +431,9 @@ docker compose up --build
 ### 테스트
 
 ```bash
-(cd backend && ./gradlew test)     # 통합(MockMvc + H2 + Flyway) + 단위 + Testcontainers(MySQL, Docker 필요) — 92개
+(cd backend && ./gradlew test)     # 통합(MockMvc + H2 + Flyway) + 단위 + Testcontainers(MySQL, Docker 필요) — 95개
 (cd backend && ./gradlew perfTest) # 대용량 성능 측정 (MySQL 에 기록 60만 건, Docker 필요) → build/perf/RESULTS.md
-(cd frontend && npm test)          # 자세 판정 규칙 등 단위 테스트 — 26개 · E2E 16개
+(cd frontend && npm test)          # 자세 판정 규칙 등 단위 테스트 — 29개 · E2E 16개
 (cd frontend && npm run test:e2e)  # Playwright E2E (프로덕션 빌드 + API mock) — 15개
 ```
 

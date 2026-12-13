@@ -2,12 +2,13 @@ import { useQuery } from '@tanstack/react-query'
 import { useNavigate, useParams } from 'react-router'
 import { toast } from 'sonner'
 import { getErrorMessage } from '@/api/client'
-import { useAsk, useDeleteNotebook } from '@/api/mutations'
+import { useDeleteNotebook } from '@/api/mutations'
 import { notebookQuery } from '@/api/queries'
 import { Button, EmptyState, LinkButton, PageLoader } from '@/components/ui'
 import { ChatPanel } from '@/features/notebook/ChatPanel'
 import { SourcesPanel } from '@/features/notebook/SourcesPanel'
 import { StudioPanel } from '@/features/notebook/StudioPanel'
+import { useAskStream } from '@/features/notebook/useAskStream'
 
 /** AI 노트북: 자료(왼쪽) · 질문(가운데) · 스튜디오(오른쪽) */
 export default function NotebookPage() {
@@ -16,7 +17,7 @@ export default function NotebookPage() {
   const remove = useDeleteNotebook()
   const navigate = useNavigate()
   // 질문은 채팅창과 스튜디오(학습 가이드의 "생각해 볼 질문")가 함께 쓴다
-  const ask = useAsk(id)
+  const ask = useAskStream(id)
 
   if (isPending) return <PageLoader />
   if (isError || !notebook) {
@@ -48,7 +49,7 @@ export default function NotebookPage() {
         <StudioPanel
           notebook={notebook}
           onAsk={(q) => {
-            if (!ask.isPending) ask.mutate(q, { onError: (e) => toast.error(getErrorMessage(e)) })
+            if (!ask.isPending) void ask.ask(q)
           }}
         />
       </div>

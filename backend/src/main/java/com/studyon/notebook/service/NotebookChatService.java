@@ -16,6 +16,7 @@ import com.studyon.notebook.text.OfflineKit;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Clock;
@@ -25,6 +26,7 @@ import java.util.Collections;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.function.Function;
 import java.util.regex.Matcher;
@@ -56,6 +58,20 @@ public class NotebookChatService {
             5. JSON 으로만 답해: {"answer": "답변", "citations": [1, 3]}
             """;
 
+    /** 스트리밍용: 사람이 읽을 답변 본문을 그대로 흘려보내야 하므로 JSON 이 아닌 텍스트로 답하게 한다 */
+    static final String SYSTEM_STREAM = SYSTEM.replace(
+            "5. JSON 으로만 답해: {\"answer\": \"답변\", \"citations\": [1, 3]}",
+            "5. 답변 본문만 써 (JSON·머리말 없이).");
+
+    static final String STOPPED_NOTE = "\n\n(답변을 중간에 멈췄어요)";
+
+    /** 스트리밍 답변을 받는 쪽 (SSE). delta 가 false 면 클라이언트가 떠난 것 → 생성을 멈춘다 */
+    public interface ChatSink {
+        boolean delta(String text);
+
+        void done(ChatMessage message);
+    }
+
     private final NotebookAccess access;
     private final NotebookContext context;
     private final NotebookMessageRepository messageRepository;
@@ -83,20 +99,64 @@ public class NotebookChatService {
 
     public ChatMessage ask(Long memberId, Long notebookId, String question) {
         access.requireOwner(notebookId, memberId);
-        String q = question.strip();
-        LocalDateTime now = LocalDateTime.now(clock);
-        List<NotebookMessage> recent = messageRepository.findByNotebookIdOrderByIdDesc(notebookId, PageRequest.of(0, HISTORY));
-        messageRepository.save(new NotebookMessage(notebookId, NotebookMessage.USER, q, null, null, now));
+        Turn turn = begin(notebookId, question);
+        Answer answer = turn.passages().isEmpty() ? null : aiAnswer(memberId, turn.question(), turn.recent(), turn.passages());
+        if (answer == null) {
+            answer = offlineAnswer(turn.question(), turn.passages());
+        }
+        return save(notebookId, answer);
+    }
 
+    /** 스트리밍 전에 권한 확인 (응답을 열기 전에 404 를 돌려주려고) */
+    @Transactional(readOnly = true)
+    public void requireOwner(Long memberId, Long notebookId) {
+        access.requireOwner(notebookId, memberId);
+    }
+
+    /**
+     * 답변을 글자가 만들어지는 대로 흘려보낸다.
+     * 수십 초 걸릴 수 있어 DB 트랜잭션(커넥션)을 잡고 있지 않는다 — 저장은 각 save 가 짧게 처리.
+     * 끝나면 인용 번호를 검증한 최종 답변을 done 으로 보낸다 (흘려보낸 글에 있던 가짜 [번호]는 여기서 빠진다).
+     */
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
+    public void askStream(Long memberId, Long notebookId, String question, ChatSink sink) {
+        access.requireOwner(notebookId, memberId);
+        Turn turn = begin(notebookId, question);
+        Answer answer = null;
+        if (!turn.passages().isEmpty() && aiQuota.tryAcquire(memberId, "CHAT")) {
+            boolean[] stopped = {false};
+            Optional<String> text = gemini.streamText("chat_stream", SYSTEM_STREAM,
+                    prompt(turn.question(), turn.recent(), turn.passages()), 0.2, 2048, delta -> {
+                        boolean open = sink.delta(delta);
+                        stopped[0] = !open;
+                        return open;
+                    });
+            answer = text.filter(t -> !t.isBlank())
+                    .map(t -> cited(t.strip() + (stopped[0] ? STOPPED_NOTE : ""), turn.passages()))
+                    .orElse(null);
+        }
+        if (answer == null) {
+            answer = offlineAnswer(turn.question(), turn.passages());
+        }
+        sink.done(save(notebookId, answer));
+    }
+
+    private record Turn(String question, List<NotebookMessage> recent, Passages passages) {
+    }
+
+    /** 질문 저장 + 관련 조각 찾기 */
+    private Turn begin(Long notebookId, String question) {
+        String q = question.strip();
+        List<NotebookMessage> recent = messageRepository.findByNotebookIdOrderByIdDesc(notebookId, PageRequest.of(0, HISTORY));
+        messageRepository.save(new NotebookMessage(notebookId, NotebookMessage.USER, q, null, null, LocalDateTime.now(clock)));
         // 짧은 후속 질문("그럼 단점은?")도 검색되도록 직전 질문을 함께 검색어로 쓴다
         String lastUserQuestion = recent.stream().filter(m -> NotebookMessage.USER.equals(m.getRole()))
                 .map(NotebookMessage::getContent).findFirst().orElse("");
         Passages passages = context.retrieve(notebookId, q + " " + (q.length() < 20 ? lastUserQuestion : ""), RETRIEVE);
+        return new Turn(q, recent, passages);
+    }
 
-        Answer answer = passages.isEmpty() ? null : aiAnswer(memberId, q, recent, passages);
-        if (answer == null) {
-            answer = offlineAnswer(q, passages);
-        }
+    private ChatMessage save(Long notebookId, Answer answer) {
         // "본문 번호:조각 id" 로 저장해 다시 불러올 때도 본문의 [번호]와 정확히 맞춘다
         String citationIds = answer.citations().stream().map(c -> c.index() + ":" + c.chunkId()).collect(Collectors.joining(","));
         NotebookMessage saved = messageRepository.save(new NotebookMessage(notebookId, NotebookMessage.ASSISTANT,
@@ -111,6 +171,39 @@ public class NotebookChatService {
         if (!aiQuota.tryAcquire(memberId, "CHAT")) {
             return null;
         }
+        return gemini.generateJson("chat", SYSTEM, prompt(question, recent, passages), 0.2, 2048)
+                .flatMap(AiJson::parseObject)
+                .map(root -> {
+                    String text = AiJson.string(root, "answer", 4000);
+                    if (text == null) {
+                        return null;
+                    }
+                    Answer answer = cited(text, passages);
+                    // 본문에 없더라도 citations 배열에 적은 번호도 출처로 인정
+                    Set<Integer> numbers = new LinkedHashSet<>(AiJson.ints(root, "citations"));
+                    answer.citations().forEach(c -> numbers.add(c.index()));
+                    return new Answer(answer.text(), passages.citations(numbers), "AI");
+                })
+                .orElse(null); // 형식이 틀리면 오프라인 답변으로
+    }
+
+    /** 본문의 [번호]를 검증: 준 적 없는 번호는 지우고(가짜 출처 방지), 남은 번호를 출처로 */
+    static Answer cited(String text, Passages passages) {
+        int max = passages.chunks().size();
+        String cleaned = CITE.matcher(text).replaceAll(r -> {
+            int n = Integer.parseInt(r.group(1));
+            return n >= 1 && n <= max ? r.group() : "";
+        });
+        Set<Integer> numbers = new LinkedHashSet<>();
+        Matcher m = CITE.matcher(cleaned);
+        while (m.find()) {
+            numbers.add(Integer.parseInt(m.group(1)));
+        }
+        String limited = cleaned.length() > 4000 ? cleaned.substring(0, 4000) + "…" : cleaned;
+        return new Answer(limited, passages.citations(numbers), "AI");
+    }
+
+    private static String prompt(String question, List<NotebookMessage> recent, Passages passages) {
         StringBuilder prompt = new StringBuilder();
         if (!recent.isEmpty()) {
             prompt.append("[이전 대화]\n");
@@ -122,27 +215,7 @@ public class NotebookChatService {
             prompt.append('\n');
         }
         prompt.append("[자료]\n").append(passages.numbered(1500)).append("[질문]\n").append(question);
-
-        return gemini.generateJson("chat", SYSTEM, prompt.toString(), 0.2, 2048)
-                .flatMap(AiJson::parseObject)
-                .map(root -> {
-                    String text = AiJson.string(root, "answer", 4000);
-                    if (text == null) {
-                        return null;
-                    }
-                    Set<Integer> numbers = new LinkedHashSet<>(AiJson.ints(root, "citations"));
-                    Matcher m = CITE.matcher(text);
-                    while (m.find()) {
-                        numbers.add(Integer.parseInt(m.group(1)));
-                    }
-                    // 준 적 없는 번호를 인용했다면 본문에서도 지운다 (가짜 출처 방지)
-                    String cleaned = CITE.matcher(text).replaceAll(r -> {
-                        int n = Integer.parseInt(r.group(1));
-                        return n >= 1 && n <= passages.chunks().size() ? r.group() : "";
-                    });
-                    return new Answer(cleaned, passages.citations(numbers), "AI");
-                })
-                .orElse(null); // 형식이 틀리면 오프라인 답변으로
+        return prompt.toString();
     }
 
     private Answer offlineAnswer(String question, Passages passages) {

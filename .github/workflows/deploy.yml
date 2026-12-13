@@ -87,6 +87,11 @@ jobs:
             chmod +x backup.sh
             docker compose --env-file .env -f docker-compose.prod.yml pull backend frontend
             docker compose --env-file .env -f docker-compose.prod.yml up -d
+            # Caddyfile 은 파일 하나를 마운트해서, 바뀌었으면 컨테이너를 다시 만들어야 새 설정이 보인다 (인증서는 볼륨에 남음)
+            if ! cmp -s Caddyfile .Caddyfile.applied; then
+              docker compose --env-file .env -f docker-compose.prod.yml up -d --force-recreate caddy
+              cp Caddyfile .Caddyfile.applied
+            fi
             docker image prune -f
             # 백엔드 헬스 체크가 UP 이 될 때까지 대기 (Flyway 마이그레이션 포함)
             for i in $(seq 1 36); do

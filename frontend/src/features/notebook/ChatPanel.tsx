@@ -2,18 +2,19 @@ import { useQuery } from '@tanstack/react-query'
 import { useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { getErrorMessage } from '@/api/client'
-import { type useAsk, useChunk } from '@/api/mutations'
+import { useChunk } from '@/api/mutations'
 import { notebookMessagesQuery } from '@/api/queries'
 import type { ChunkView, Citation, NotebookDetail } from '@/api/types'
 import { Button, Card } from '@/components/ui'
 import { CitedText } from './CitedText'
 import { GeneratedBadge } from './GeneratedBadge'
 import { SourceViewer } from './SourceViewer'
+import type { AskStream } from './useAskStream'
 
 const STARTERS = ['이 자료의 핵심을 5줄로 정리해줘', '시험에 나올 만한 개념은 뭐야?', '헷갈리기 쉬운 개념끼리 비교해줘']
 
 /** 자료에 질문하기 (출처 번호를 누르면 원문 조각을 보여준다) */
-export function ChatPanel({ notebook, ask }: { notebook: NotebookDetail; ask: ReturnType<typeof useAsk> }) {
+export function ChatPanel({ notebook, ask }: { notebook: NotebookDetail; ask: AskStream }) {
   const { data: messages = [] } = useQuery(notebookMessagesQuery(notebook.id))
   const chunk = useChunk(notebook.id)
   const [question, setQuestion] = useState('')
@@ -23,13 +24,13 @@ export function ChatPanel({ notebook, ask }: { notebook: NotebookDetail; ask: Re
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
-  }, [messages.length, ask.isPending])
+  }, [messages.length, ask.isPending, ask.streamText])
 
   const send = (q: string) => {
     const text = q.trim()
     if (!text || ask.isPending) return
     setQuestion('')
-    ask.mutate(text, { onError: (e) => toast.error(getErrorMessage(e)) })
+    void ask.ask(text)
   }
 
   const onCite = (c: Citation) =>
@@ -80,7 +81,15 @@ export function ChatPanel({ notebook, ask }: { notebook: NotebookDetail; ask: Re
             </div>
           ),
         )}
-        {ask.isPending && <p className="animate-pulse text-sm text-slate-400">자료를 찾아 답을 만드는 중…</p>}
+        {ask.isPending &&
+          (ask.streamText ? (
+            <div className="max-w-[95%] rounded-2xl rounded-bl-sm bg-slate-50 px-4 py-3 text-sm leading-relaxed whitespace-pre-wrap" aria-live="polite">
+              {ask.streamText}
+              <span className="ml-0.5 inline-block h-4 w-1.5 animate-pulse rounded-sm bg-brand-500 align-text-bottom" aria-hidden />
+            </div>
+          ) : (
+            <p className="animate-pulse text-sm text-slate-400">자료를 찾아 답을 만드는 중…</p>
+          ))}
         <div ref={bottomRef} />
       </div>
       <form
@@ -106,9 +115,15 @@ export function ChatPanel({ notebook, ask }: { notebook: NotebookDetail; ask: Re
           }}
           aria-label="질문"
         />
-        <Button type="submit" loading={ask.isPending} disabled={empty || !question.trim()}>
-          보내기
-        </Button>
+        {ask.isPending ? (
+          <Button type="button" variant="secondary" onClick={ask.stop}>
+            ■ 멈추기
+          </Button>
+        ) : (
+          <Button type="submit" disabled={empty || !question.trim()}>
+            보내기
+          </Button>
+        )}
       </form>
       <SourceViewer chunk={viewing} onClose={() => setViewing(null)} />
     </Card>

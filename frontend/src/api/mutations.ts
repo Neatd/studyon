@@ -11,7 +11,6 @@ import type {
   Exam,
   Flashcard,
   Member,
-  NotebookChatMessage,
   NotebookSource,
   NotebookSummary,
   PostDetail,
@@ -433,26 +432,6 @@ export function useDeleteSource(notebookId: number) {
 }
 
 /** 질문: 보내는 즉시 내 메시지를 목록에 붙이고(낙관적 업데이트), 답이 오면 서버 기록으로 맞춘다 */
-export function useAsk(notebookId: number) {
-  const queryClient = useQueryClient()
-  return useMutation({
-    mutationFn: async (question: string) =>
-      (await api.post<NotebookChatMessage>(`/notebooks/${notebookId}/messages`, { question }, { timeout: 120_000 })).data,
-    onMutate: async (question) => {
-      await queryClient.cancelQueries({ queryKey: keys.notebookMessages(notebookId) })
-      queryClient.setQueryData<NotebookChatMessage[]>(keys.notebookMessages(notebookId), (old = []) => [
-        ...old,
-        { id: -Date.now(), role: 'USER', content: question, citations: [], generatedBy: null, createdAt: new Date().toISOString() },
-      ])
-    },
-    onSettled: () =>
-      Promise.all([
-        queryClient.invalidateQueries({ queryKey: keys.notebookMessages(notebookId) }),
-        queryClient.invalidateQueries({ queryKey: keys.notebook(notebookId) }), // 남은 AI 횟수
-      ]),
-  })
-}
-
 export function useChunk(notebookId: number) {
   return useMutation({
     mutationFn: async (chunkId: number) => (await api.get<ChunkView>(`/notebooks/${notebookId}/chunks/${chunkId}`)).data,

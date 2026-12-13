@@ -1,6 +1,8 @@
 package com.studyon.notebook.api;
 
+import com.studyon.global.error.BusinessException;
 import com.studyon.global.security.LoginMember;
+import com.studyon.notebook.service.NotebookChatService.ChatSink;
 import com.studyon.notebook.service.NotebookChatService;
 import com.studyon.notebook.service.NotebookDtos.AskRequest;
 import com.studyon.notebook.service.NotebookDtos.ChatMessage;
@@ -12,8 +14,11 @@ import com.studyon.notebook.service.NotebookDtos.TextSourceRequest;
 import com.studyon.notebook.service.NotebookService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -28,15 +33,25 @@ import org.springframework.web.bind.annotation.RequestPart;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
+import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
+import java.io.IOException;
+import java.time.Duration;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
+@Slf4j
 @Tag(name = "Notebook", description = "AI 노트북: 내 자료 기반 질문·학습 자료 만들기")
 @RestController
 @RequestMapping("/api/notebooks")
 @RequiredArgsConstructor
 public class NotebookController {
+
+    private static final Duration STREAM_TIMEOUT = Duration.ofMinutes(3);
+    /** 스트리밍 답변은 대부분 AI 응답을 기다리는 시간이라 가상 스레드로 처리 */
+    private static final ExecutorService streamExecutor = Executors.newVirtualThreadPerTaskExecutor();
 
     private final NotebookService notebookService;
     private final NotebookChatService chatService;
@@ -110,5 +125,51 @@ public class NotebookController {
     @PostMapping("/{id}/messages")
     public ChatMessage ask(@LoginMember Long memberId, @PathVariable Long id, @Valid @RequestBody AskRequest request) {
         return chatService.ask(memberId, id, request.question());
+    }
+
+    @Operation(summary = "자료에 질문하기 (스트리밍)", description = """
+            Server-Sent Events. `delta` {"t": "글 조각"} 가 여러 번 오고, 마지막에 `done` 으로 인용을 검증한 최종 메시지(ChatMessage)가 온다.
+            실패하면 `error` {"code", "message"}. 연결을 끊으면 생성을 멈추고 거기까지의 답을 저장한다.""")
+    @PostMapping("/{id}/messages/stream")
+    public SseEmitter askStream(@LoginMember Long memberId, @PathVariable Long id, @Valid @RequestBody AskRequest request,
+                                HttpServletResponse response) {
+        chatService.requireOwner(memberId, id); // 스트림을 열기 전에 404
+        // 프록시(nginx)가 모아 두지 말고 바로 흘려보내게
+        response.setHeader("X-Accel-Buffering", "no");
+        response.setHeader(HttpHeaders.CACHE_CONTROL, "no-cache");
+        SseEmitter emitter = new SseEmitter(STREAM_TIMEOUT.toMillis());
+        streamExecutor.execute(() -> {
+            try {
+                chatService.askStream(memberId, id, request.question(), new ChatSink() {
+                    @Override
+                    public boolean delta(String text) {
+                        return send(emitter, "delta", Map.of("t", text));
+                    }
+
+                    @Override
+                    public void done(ChatMessage message) {
+                        send(emitter, "done", message);
+                    }
+                });
+            } catch (BusinessException e) {
+                send(emitter, "error", Map.of("code", e.getErrorCode().name(), "message", e.getMessage()));
+            } catch (RuntimeException e) {
+                log.error("chat_stream_failed notebook={}", id, e);
+                send(emitter, "error", Map.of("code", "INTERNAL_ERROR", "message", "답변을 만들지 못했어요. 잠시 후 다시 시도해 주세요."));
+            } finally {
+                emitter.complete();
+            }
+        });
+        return emitter;
+    }
+
+    /** 클라이언트가 떠났으면 false */
+    private static boolean send(SseEmitter emitter, String event, Object data) {
+        try {
+            emitter.send(SseEmitter.event().name(event).data(data, MediaType.APPLICATION_JSON));
+            return true;
+        } catch (IOException | IllegalStateException e) {
+            return false;
+        }
     }
 }

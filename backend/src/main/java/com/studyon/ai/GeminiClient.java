@@ -11,12 +11,16 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
 
+import java.io.BufferedReader;
+import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Base64;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.function.Predicate;
 
 /**
  * AI 노트북용 Gemini 호출 (REST generateContent, JSON 응답 모드).
@@ -55,6 +59,72 @@ public class GeminiClient {
         parts.add(Map.of("inline_data", Map.of("mime_type", "application/pdf", "data", Base64.getEncoder().encodeToString(pdf))));
         parts.add(Map.of("text", userPrompt));
         return call(feature, systemPrompt, parts, 0.0, maxOutputTokens);
+    }
+
+    /**
+     * 텍스트로 답을 받으며 조각이 올 때마다 onDelta 로 넘긴다 (streamGenerateContent, SSE).
+     * onDelta 가 false 를 돌려주면(사용자가 중지·연결 끊김) 즉시 읽기를 멈춘다.
+     * 돌려주는 값은 받은 전체 텍스트 — 중간에 실패해도 그때까지 받은 만큼은 돌려준다 (아무것도 못 받았으면 empty).
+     */
+    public Optional<String> streamText(String feature, String systemPrompt, String userPrompt, double temperature,
+                                       int maxOutputTokens, Predicate<String> onDelta) {
+        if (!enabled()) {
+            return Optional.empty();
+        }
+        Timer.Sample sample = Timer.start(meterRegistry);
+        StringBuilder full = new StringBuilder();
+        String outcome = "failure";
+        try {
+            outcome = restClient.post()
+                    .uri("/models/{model}:streamGenerateContent?alt=sse", keys.model())
+                    .header("x-goog-api-key", keys.geminiApiKey())
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .body(Map.of(
+                            "systemInstruction", Map.of("parts", List.of(Map.of("text", systemPrompt))),
+                            "contents", List.of(Map.of("role", "user", "parts", List.of(Map.of("text", userPrompt)))),
+                            "generationConfig", Map.of("temperature", temperature, "maxOutputTokens", maxOutputTokens)))
+                    .exchange((request, response) -> {
+                        if (response.getStatusCode().isError()) {
+                            log.warn("ai_stream_failed feature={} model={} status={}", feature, keys.model(), response.getStatusCode());
+                            return "failure";
+                        }
+                        try (BufferedReader reader = new BufferedReader(new InputStreamReader(response.getBody(), StandardCharsets.UTF_8))) {
+                            String line;
+                            while ((line = reader.readLine()) != null) {
+                                Optional<String> delta = SseData.text(line);
+                                if (delta.isEmpty()) {
+                                    continue;
+                                }
+                                full.append(delta.get());
+                                if (!onDelta.test(delta.get())) {
+                                    return "cancelled";
+                                }
+                            }
+                        }
+                        return full.isEmpty() ? "empty" : "success";
+                    }, false);
+        } catch (RestClientException e) {
+            log.warn("ai_stream_failed feature={} model={} reason={}", feature, keys.model(), e.getMessage());
+        } finally {
+            log.info("ai_call feature={} model={} chars={} outcome={}", feature, keys.model(), full.length(), outcome);
+            sample.stop(meterRegistry.timer("studyon.ai.call", "feature", feature, "outcome", outcome));
+        }
+        return full.isEmpty() ? Optional.empty() : Optional.of(full.toString());
+    }
+
+    /** Gemini SSE 의 한 줄("data: {...}")에서 텍스트 조각 꺼내기 */
+    static final class SseData {
+
+        private SseData() {
+        }
+
+        static Optional<String> text(String line) {
+            if (line == null || !line.startsWith("data:")) {
+                return Optional.empty();
+            }
+            String json = line.substring(5).strip();
+            return json.isEmpty() || "[DONE]".equals(json) ? Optional.empty() : GeminiResponseParser.extractText(json);
+        }
     }
 
     private Optional<String> call(String feature, String systemPrompt, List<Map<String, Object>> parts,
