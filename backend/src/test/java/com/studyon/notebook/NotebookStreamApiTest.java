@@ -49,7 +49,7 @@ class NotebookStreamApiTest extends IntegrationTest {
                 .andExpect(jsonPath("$", hasSize(2)));
 
         // 남의 노트북이면 스트림을 열기 전에 404
-        String other = bearerOf("nb-stream2@studyon.dev", "남");
+        String other = bearerOf("nb-stream2@studyon.dev", "다른사람");
         mockMvc.perform(post("/api/notebooks/" + notebookId + "/messages/stream").header("Authorization", other)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"question\":\"인덱스\"}"))
