@@ -9,6 +9,10 @@ import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
+/**
+ * 일괄 삭제는 영속성 컨텍스트를 비우지 않는다(clearAutomatically 없음).
+ * 스터디 탈퇴처럼 이미 불러온 스터디 엔티티를 바꾸는 도중에 호출되므로, 비우면 그 변경(멤버 수 감소)이 저장되지 않는다.
+ */
 public interface StudyQuizRepository extends JpaRepository<StudyQuiz, Long> {
 
     List<StudyQuiz> findByStudyIdOrderBySharedAtDescIdDesc(Long studyId);
@@ -26,16 +30,17 @@ public interface StudyQuizRepository extends JpaRepository<StudyQuiz, Long> {
             """)
     boolean isSharedTo(@Param("quizId") Long quizId, @Param("memberId") Long memberId);
 
-    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    // 영속성 컨텍스트를 비우지 않는다: 스터디 탈퇴·삭제 중 이미 불러온(잠근) 스터디 엔티티의 변경이 사라지지 않게
+    @Modifying(flushAutomatically = true)
     @Query("delete from StudyQuiz sq where sq.quizId in :quizIds")
     void deleteByQuizIds(@Param("quizIds") Collection<Long> quizIds);
 
-    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Modifying(flushAutomatically = true)
     @Query("delete from StudyQuiz sq where sq.studyId = :studyId")
     void deleteAllByStudyId(@Param("studyId") Long studyId);
 
     /** 스터디를 나가면 내가 공유했던 문제집도 공유 해제 */
-    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Modifying(flushAutomatically = true)
     @Query("delete from StudyQuiz sq where sq.studyId = :studyId and sq.sharedBy = :memberId")
     void deleteByStudyIdAndSharedBy(@Param("studyId") Long studyId, @Param("memberId") Long memberId);
 }
