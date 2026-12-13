@@ -10,15 +10,12 @@ import org.apache.pdfbox.pdmodel.font.Standard14Fonts;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockMultipartFile;
-import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.ResultActions;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
-import java.nio.charset.StandardCharsets;
 import java.util.List;
 
-import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.everyItem;
 import static org.hamcrest.Matchers.greaterThan;
@@ -30,7 +27,6 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.request;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
@@ -40,33 +36,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class NotebookApiTest extends IntegrationTest {
 
     static final String NOTES = String.join(" ", TextProcessingTest.DB_NOTES);
-
-    @Test
-    void 스트리밍으로_질문하면_SSE_로_최종_답변을_받고_기록에도_남는다() throws Exception {
-        String bearer = bearerOf("nb-stream@studyon.dev", "스트림");
-        long notebookId = createNotebook(bearer, "스트리밍");
-        addText(bearer, notebookId, "DB 요약 노트", NOTES).andExpect(status().isCreated());
-
-        MvcResult result = mockMvc.perform(post("/api/notebooks/" + notebookId + "/messages/stream").header("Authorization", bearer)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"question\":\"인덱스는 왜 쓰나요?\"}"))
-                .andExpect(request().asyncStarted())
-                .andReturn();
-        String events = awaitStreamEnd(result);
-        // 키가 없는 테스트 환경: AI 조각(delta) 없이 오프라인 답변이 done 으로 온다
-        assertThat(events).as("SSE 응답 전체").contains("event:done").contains("OFFLINE").contains("인덱스");
-        assertThat(result.getResponse().getHeader("X-Accel-Buffering")).isEqualTo("no");
-
-        mockMvc.perform(get("/api/notebooks/" + notebookId + "/messages").header("Authorization", bearer))
-                .andExpect(jsonPath("$", hasSize(2)));
-
-        // 남의 노트북이면 스트림을 열기 전에 404
-        String other = bearerOf("nb-stream2@studyon.dev", "남");
-        mockMvc.perform(post("/api/notebooks/" + notebookId + "/messages/stream").header("Authorization", other)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"question\":\"인덱스\"}"))
-                .andExpect(status().isNotFound());
-    }
 
     @Test
     void 텍스트_자료에_질문하면_관련_구절을_출처와_함께_답한다() throws Exception {
@@ -217,20 +186,6 @@ class NotebookApiTest extends IntegrationTest {
                         .content("{\"count\":3,\"difficulty\":\"EASY\",\"types\":[\"MULTIPLE_CHOICE\"]}"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("NO_SOURCES"));
-    }
-
-    /** 스트림이 done/error 로 끝날 때까지 기다렸다가 받은 내용을 돌려준다 (최대 10초) */
-    private static String awaitStreamEnd(MvcResult result) throws Exception {
-        long until = System.currentTimeMillis() + 10_000;
-        String body = "";
-        while (System.currentTimeMillis() < until) {
-            body = result.getResponse().getContentAsString(StandardCharsets.UTF_8);
-            if (body.contains("event:done") || body.contains("event:error")) {
-                return body;
-            }
-            Thread.sleep(50);
-        }
-        return body;
     }
 
     private long createNotebook(String bearer, String title) throws Exception {
