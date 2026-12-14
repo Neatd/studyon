@@ -8,6 +8,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.MediaType;
 import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.stereotype.Component;
+import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
 
@@ -17,6 +18,7 @@ import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Base64;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -34,10 +36,14 @@ public class GeminiClient {
     private final AppProperties.Coach keys;
     private final RestClient restClient;
     private final MeterRegistry meterRegistry;
+    /** 생각 정도. 모델이 이 설정을 모르면(400) 한 번 끄고 다시 보낸 뒤 그대로 꺼 둔다 */
+    private volatile String thinkingLevel;
 
     public GeminiClient(AppProperties properties, MeterRegistry meterRegistry) {
         this.keys = properties.coach();
         this.meterRegistry = meterRegistry;
+        String level = properties.ai().thinkingLevel();
+        this.thinkingLevel = level == null || level.isBlank() ? null : level.strip();
         SimpleClientHttpRequestFactory factory = new SimpleClientHttpRequestFactory();
         factory.setConnectTimeout(Duration.ofSeconds(5));
         factory.setReadTimeout(properties.ai().timeout());
@@ -75,34 +81,45 @@ public class GeminiClient {
         StringBuilder full = new StringBuilder();
         String outcome = "failure";
         try {
-            outcome = restClient.post()
-                    .uri("/models/{model}:streamGenerateContent?alt=sse", keys.model())
-                    .header("x-goog-api-key", keys.geminiApiKey())
-                    .contentType(MediaType.APPLICATION_JSON)
-                    .body(Map.of(
-                            "systemInstruction", Map.of("parts", List.of(Map.of("text", systemPrompt))),
-                            "contents", List.of(Map.of("role", "user", "parts", List.of(Map.of("text", userPrompt)))),
-                            "generationConfig", Map.of("temperature", temperature, "maxOutputTokens", maxOutputTokens)))
-                    .exchange((request, response) -> {
-                        if (response.getStatusCode().isError()) {
-                            log.warn("ai_stream_failed feature={} model={} status={}", feature, keys.model(), response.getStatusCode());
-                            return "failure";
-                        }
-                        try (BufferedReader reader = new BufferedReader(new InputStreamReader(response.getBody(), StandardCharsets.UTF_8))) {
-                            String line;
-                            while ((line = reader.readLine()) != null) {
-                                Optional<String> delta = SseData.text(line);
-                                if (delta.isEmpty()) {
-                                    continue;
-                                }
-                                full.append(delta.get());
-                                if (!onDelta.test(delta.get())) {
-                                    return "cancelled";
+            for (int attempt = 0; attempt < 2; attempt++) {
+                int tryNo = attempt;
+                outcome = restClient.post()
+                        .uri("/models/{model}:streamGenerateContent?alt=sse", keys.model())
+                        .header("x-goog-api-key", keys.geminiApiKey())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .body(Map.of(
+                                "systemInstruction", Map.of("parts", List.of(Map.of("text", systemPrompt))),
+                                "contents", List.of(Map.of("role", "user", "parts", List.of(Map.of("text", userPrompt)))),
+                                "generationConfig", generationConfig(null, temperature, maxOutputTokens)))
+                        .exchange((request, response) -> {
+                            if (response.getStatusCode().value() == 400 && thinkingLevel != null && tryNo == 0
+                                    && new String(response.getBody().readAllBytes(), StandardCharsets.UTF_8).toLowerCase().contains("thinking")) {
+                                disableThinking(feature);
+                                return "retry";
+                            }
+                            if (response.getStatusCode().isError()) {
+                                log.warn("ai_stream_failed feature={} model={} status={}", feature, keys.model(), response.getStatusCode());
+                                return "failure";
+                            }
+                            try (BufferedReader reader = new BufferedReader(new InputStreamReader(response.getBody(), StandardCharsets.UTF_8))) {
+                                String line;
+                                while ((line = reader.readLine()) != null) {
+                                    Optional<String> delta = SseData.text(line);
+                                    if (delta.isEmpty()) {
+                                        continue;
+                                    }
+                                    full.append(delta.get());
+                                    if (!onDelta.test(delta.get())) {
+                                        return "cancelled";
+                                    }
                                 }
                             }
-                        }
-                        return full.isEmpty() ? "empty" : "success";
-                    }, false);
+                            return full.isEmpty() ? "empty" : "success";
+                        }, true);
+                if (!"retry".equals(outcome)) {
+                    break;
+                }
+            }
         } catch (RestClientException e) {
             log.warn("ai_stream_failed feature={} model={} reason={}", feature, keys.model(), e.getMessage());
         } finally {
@@ -135,19 +152,16 @@ public class GeminiClient {
         Timer.Sample sample = Timer.start(meterRegistry);
         String outcome = "failure";
         try {
-            String response = restClient.post()
-                    .uri("/models/{model}:generateContent", keys.model())
-                    .header("x-goog-api-key", keys.geminiApiKey())
-                    .contentType(MediaType.APPLICATION_JSON)
-                    .body(Map.of(
-                            "systemInstruction", Map.of("parts", List.of(Map.of("text", systemPrompt))),
-                            "contents", List.of(Map.of("role", "user", "parts", parts)),
-                            "generationConfig", Map.of(
-                                    "responseMimeType", "application/json",
-                                    "temperature", temperature,
-                                    "maxOutputTokens", maxOutputTokens)))
-                    .retrieve()
-                    .body(String.class);
+            String response;
+            try {
+                response = post(systemPrompt, parts, temperature, maxOutputTokens);
+            } catch (HttpClientErrorException.BadRequest e) {
+                if (thinkingLevel == null || !e.getResponseBodyAsString().toLowerCase().contains("thinking")) {
+                    throw e;
+                }
+                disableThinking(feature);
+                response = post(systemPrompt, parts, temperature, maxOutputTokens);
+            }
             if (response == null) {
                 return Optional.empty();
             }
@@ -162,5 +176,38 @@ public class GeminiClient {
         } finally {
             sample.stop(meterRegistry.timer("studyon.ai.call", "feature", feature, "outcome", outcome));
         }
+    }
+
+    private String post(String systemPrompt, List<Map<String, Object>> parts, double temperature, int maxOutputTokens) {
+        return restClient.post()
+                .uri("/models/{model}:generateContent", keys.model())
+                .header("x-goog-api-key", keys.geminiApiKey())
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(Map.of(
+                        "systemInstruction", Map.of("parts", List.of(Map.of("text", systemPrompt))),
+                        "contents", List.of(Map.of("role", "user", "parts", parts)),
+                        "generationConfig", generationConfig("application/json", temperature, maxOutputTokens)))
+                .retrieve()
+                .body(String.class);
+    }
+
+    /** 생성 설정. 생각 정도(thinkingLevel)가 정해져 있으면 함께 보낸다 */
+    Map<String, Object> generationConfig(String responseMimeType, double temperature, int maxOutputTokens) {
+        Map<String, Object> config = new LinkedHashMap<>();
+        if (responseMimeType != null) {
+            config.put("responseMimeType", responseMimeType);
+        }
+        config.put("temperature", temperature);
+        config.put("maxOutputTokens", maxOutputTokens);
+        String level = thinkingLevel;
+        if (level != null) {
+            config.put("thinkingConfig", Map.of("thinkingLevel", level));
+        }
+        return config;
+    }
+
+    private void disableThinking(String feature) {
+        log.warn("ai_thinking_level_unsupported feature={} model={} level={} → 끄고 다시 보냄", feature, keys.model(), thinkingLevel);
+        thinkingLevel = null;
     }
 }

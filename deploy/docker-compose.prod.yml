@@ -45,6 +45,7 @@ services:
       LIVEKIT_API_SECRET: ${LIVEKIT_API_SECRET:?set LIVEKIT_API_SECRET in .env}
       GEMINI_API_KEY: ${GEMINI_API_KEY:-}             # AI 코치·AI 노트북 (비어 있으면 규칙 기반·오프라인 모드)
       GEMINI_MODEL: ${GEMINI_MODEL:-gemini-3.7-flash}
+      AI_THINKING_LEVEL: ${AI_THINKING_LEVEL:-low}    # Gemini 3 생각 정도 (minimal·low·medium·high). 높을수록 느리지만 꼼꼼
       AI_DAILY_LIMIT: ${AI_DAILY_LIMIT:-30}           # AI 노트북: 회원당 하루 AI 호출 (넘으면 오프라인 모드)
       # 웹 푸시 VAPID 키: 비워 두면 서버가 처음 한 번 만들어 DB 에 저장 (한 번 정하면 바꾸지 말 것)
       VAPID_PUBLIC_KEY: ${VAPID_PUBLIC_KEY:-}

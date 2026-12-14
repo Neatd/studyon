@@ -35,9 +35,11 @@ public record AppProperties(
     /**
      * AI 노트북(자료 기반 질문·문제집·카드). API 키와 모델은 coach 설정을 함께 쓴다.
      * dailyLimitPerMember 를 넘으면 AI 대신 규칙 기반(오프라인) 방식으로 만든다 → 무료 한도 안에서 운영
+     * thinkingLevel: Gemini 3 모델이 답하기 전에 "생각"하는 정도 (minimal·low·medium·high, 비우면 모델 기본값).
+     * 기본값으로 두면 첫 글자까지 20초 가까이 걸려 학습 도우미 답변에는 low 를 쓴다.
      */
     public record Ai(int dailyLimitPerMember, Duration timeout, int maxPdfMegabytes, int maxPdfPages,
-                     int maxSourcesPerNotebook, int maxNotebooksPerMember) {
+                     int maxSourcesPerNotebook, int maxNotebooksPerMember, String thinkingLevel) {
     }
 
     /** 운영자 이메일 목록 (ADMIN_EMAILS=a@x.com,b@y.com). 이 이메일로 가입한 회원만 /admin 에 들어갈 수 있다 */

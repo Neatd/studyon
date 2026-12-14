@@ -108,6 +108,7 @@ app:
     max-pdf-pages: 300
     max-sources-per-notebook: 10
     max-notebooks-per-member: 30
+    thinking-level: ${AI_THINKING_LEVEL:low}   # Gemini 3 의 생각 정도 (minimal·low·medium·high). 비우면 모델 기본값 (첫 글자까지 느림)
   oauth:
     google:
       client-id: ${GOOGLE_CLIENT_ID:}
