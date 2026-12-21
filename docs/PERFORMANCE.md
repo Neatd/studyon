@@ -74,3 +74,32 @@ k6 run -e BASE_URL=http://localhost:8080 docs/loadtest/ranking.js
 
 `docs/loadtest/ranking.js` 는 비로그인 방문자 100명이 2분 동안 랭킹·스터디 목록·접속 수 API 를 1초에 한 번씩 부르는 상황을 재현해요.
 p95 300ms 미만, 실패율 1% 미만을 통과 기준으로 둬요. 로컬에서도 IP 당 분당 300회 요청 제한이 걸리니, 측정할 때는 `RATE_LIMIT_API` 를 크게 잡아 주세요.
+
+## 로그인 사용자 여정 부하 테스트
+
+랭킹은 비로그인 방문자 기준이었어요. 실제 부하의 대부분은 **로그인한 학습자**가 만들고, 게임·분석 기능은
+요청할 때마다 기록을 모아 계산하는 구조라(장부 없이 계산, [ARCHITECTURE.md](ARCHITECTURE.md#43-게임--분석-장부-없이-계산))
+이 부분이 버티는지 따로 확인해요.
+
+| 항목 | 값 |
+|---|---|
+| 스크립트 | `docs/loadtest/user-journey.js` |
+| 실행 | GitHub Actions **Load test** 워크플로 (수동 실행 또는 스크립트가 바뀌면) |
+| DB | MySQL 8.4, 회원 2만 · 학습 기록 60만 건을 먼저 넣음 |
+| 서버 제한 | CPU 2개(`taskset`), 힙 525MB — 운영(Lightsail 2GB, 컨테이너 700MB)과 비슷하게 |
+| 사용자 | 가상 사용자 최대 100명, 4분 30초 (1분 50명 → 2분 100명 → 1분 유지 → 감소) |
+| 한 바퀴 | 대시보드 6개 API 동시 → 1~3초 → 집중 기록 저장 → 1~3초 → 리그·분석·랭킹 → 2~5초 |
+| 통과 기준 | 실패율 1% 미만, 읽기 p95 300ms, 쓰기 p95 500ms, 분석·내 게임 p95 800ms, 리그 p95 500ms |
+
+결과 표는 실행 화면의 Summary 와 `loadtest-results` 아티팩트(원본 JSON, 서버 로그)에 남아요.
+
+<!-- LOADTEST_RESULTS -->
+첫 측정 결과는 워크플로가 돈 뒤 여기에 기록해요.
+<!-- /LOADTEST_RESULTS -->
+
+로컬에서 직접 돌릴 때:
+
+```bash
+cd backend && RATE_LIMIT_AUTH=100000 RATE_LIMIT_API=100000 SPRING_PROFILES_ACTIVE=local,loadtest ./gradlew bootRun
+k6 run -e BASE_URL=http://localhost:8080 -e PEAK_VUS=50 docs/loadtest/user-journey.js
+```

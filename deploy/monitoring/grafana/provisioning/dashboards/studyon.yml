@@ -1,0 +1,7 @@
+apiVersion: 1
+providers:
+  - name: studyon
+    folder: StudyOn
+    type: file
+    options:
+      path: /var/lib/grafana/dashboards

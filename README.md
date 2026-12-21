@@ -36,7 +36,7 @@
 | 🏆 **함께 푸는 문제집** | AI 노트북에서 만든 문제집을 스터디에 공유 → 스터디원에게 알림, **첫 도전 점수로 순위**(다시 풀면 최고 점수로 표시), 직접 푼 사람에게만 "많이 틀린 문제" 정답률 공개 |
 | 🧭 온보딩 · 추천 · 초대 | 가입 직후 3단계 온보딩, 관심 분야 + 최근 활동량 기반 스터디 추천(추천 이유 표시), 초대 링크(코드 재발급) |
 | 🔔 알림 · 접속 현황 | 스터디 가입·새 글·목표 달성·연속 학습 알림, "지금 N명 공부 중" |
-| 🛡️ 신고 · 운영자 | 글·스터디 신고(3명 신고 시 자동 숨김), 운영자 지표(가입·활성·학습)와 신고 처리 화면 |
+| 🛡️ 신고 · 운영자 | 글·스터디 신고(3명 신고 시 자동 숨김), 운영자 지표(가입·활성·학습)와 신고 처리 화면, **시스템 상태**(1분 단위 요청·5xx·300ms 응답 목표·힙·CPU·DB 커넥션·캐시 적중률, 별도 서버 없이 앱 안에서) |
 | ✉️ 계정 | 약관·개인정보 동의(버전 관리), 비밀번호 재설정 메일(SMTP 미설정 시 로그로 대체), PWA 설치 |
 
 ## 기술 스택
@@ -49,10 +49,12 @@
 | Realtime / AI | LiveKit (WebRTC SFU), MediaPipe Tasks Vision (Pose Landmarker), Gemini API (REST 직접 호출, JSON 모드), PDFBox, BM25 검색(직접 구현) |
 | 관측성 / 보안 | Micrometer + Prometheus 지표, ECS JSON 로그 + requestId, IP별 요청 수 제한, OAuth2 Client (Google·Kakao) |
 | 성능 | Caffeine 캐시, 커버링 인덱스, JDBC 배치 대량 데이터 생성, k6 |
-| Infra / DevOps | AWS Lightsail, Docker, Docker Compose, Caddy(HTTPS), Nginx, GitHub Actions (CI/CD), GHCR |
-| Test | JUnit 5 + MockMvc 통합 테스트, **Testcontainers(MySQL) 동시성 테스트·성능 측정**, Vitest 단위 테스트, **Playwright E2E** |
+| Infra / DevOps | AWS Lightsail, Docker, Docker Compose, Caddy(HTTPS), Nginx(CSP·HSTS), GitHub Actions (CI/CD · 보안 점검 · 부하 테스트), GHCR, (선택) Prometheus + Grafana |
+| Test | JUnit 5 + MockMvc 통합 테스트, **Testcontainers(MySQL) 동시성 테스트·성능 측정**, Vitest 단위 테스트, **Playwright E2E**, **k6 부하 테스트**, CodeQL · gitleaks · Trivy · ZAP |
 
 ## 아키텍처
+
+> 배포도·모듈 지도·요청 흐름·설계 결정은 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), 보안 대응은 [docs/SECURITY.md](docs/SECURITY.md) 에 정리했어요.
 
 ```mermaid
 flowchart LR
@@ -435,11 +437,13 @@ docker compose up --build
 | 문서 | 내용 |
 |---|---|
 | [DEPLOY_AWS.md](docs/DEPLOY_AWS.md) | Lightsail 서버 생성, 비밀값, 자동 배포, 백업 |
-| [OPERATIONS.md](docs/OPERATIONS.md) | 운영자 지정, 주간 점검, 신고 처리, 지표, 비용(크레딧 종료 후), 확장할 때 바꿀 곳 |
+| [OPERATIONS.md](docs/OPERATIONS.md) | 운영자 지정, 주간 점검, 신고 처리, 시스템 상태·지표(선택: Grafana), 비용, 확장할 때 바꿀 곳 |
 | [EMAIL_AND_DOMAIN.md](docs/EMAIL_AND_DOMAIN.md) | Gmail 로 0원 메일 발송, 도메인 구매·DNS·전환 체크리스트, SPF/DKIM |
 | [SOCIAL_LOGIN.md](docs/SOCIAL_LOGIN.md) | Google·Kakao 로그인 키 발급 |
 | [AI_NOTEBOOK.md](docs/AI_NOTEBOOK.md) | AI 노트북 구조(RAG·검증·오프라인 대체), 비용 한도, 프롬프트, 한계와 다음 단계 |
-| [PERFORMANCE.md](docs/PERFORMANCE.md) | 대용량 데이터 랭킹 성능 측정 방법과 결과, k6 부하 테스트 |
+| [ARCHITECTURE.md](docs/ARCHITECTURE.md) | 구성·배포도, 모듈 지도, SSE·푸시·게임/분석 흐름, 설계 결정(ADR) 10개, 커지면 바꿀 곳 |
+| [SECURITY.md](docs/SECURITY.md) | OWASP Top 10 대응표, CSP·HSTS 헤더, 자동 보안 점검, 받아들인 위험, 점검 체크리스트 |
+| [PERFORMANCE.md](docs/PERFORMANCE.md) | 대용량 데이터 랭킹 성능 측정 방법과 결과, 로그인 사용자 여정 부하 테스트(k6, 100 VU) |
 
 ### 테스트
 

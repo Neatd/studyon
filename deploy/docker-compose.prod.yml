@@ -76,6 +76,9 @@ services:
   frontend:
     image: ${FRONTEND_IMAGE}
     restart: unless-stopped
+    environment:
+      # CSP connect-src 에 더할 화상 서버 주소 (frontend/nginx/security-headers.conf.template)
+      CSP_CONNECT_EXTRA: wss://livekit.${DOMAIN} https://livekit.${DOMAIN}
     expose:
       - "80"
     depends_on:

@@ -3,6 +3,7 @@ package com.studyon.admin;
 import com.studyon.admin.AdminService.ReportItem;
 import com.studyon.admin.AdminService.ResolveAction;
 import com.studyon.admin.AdminService.Stats;
+import com.studyon.admin.system.SystemMonitor;
 import com.studyon.global.common.PageResponse;
 import com.studyon.global.security.AdminPolicy;
 import com.studyon.global.security.LoginMember;
@@ -30,6 +31,7 @@ public class AdminController {
 
     private final AdminPolicy adminPolicy;
     private final AdminService adminService;
+    private final SystemMonitor systemMonitor;
 
     public record ResolveRequest(@NotNull ResolveAction action) {
     }
@@ -41,6 +43,13 @@ public class AdminController {
     }
 
     @Operation(summary = "핵심 지표", description = "누적 수, 주간 활성(로그인), 최근 14일 가입·공부한 사람·집중 시간·자세 점수")
+    @Operation(summary = "시스템 상태", description = "최근 minutes 분(60·360·1440)의 1분 단위 요청·오류·응답 시간·자원, 엔드포인트별 집계, 캐시·AI·로그인")
+    @GetMapping("/system")
+    public SystemMonitor.Snapshot system(@LoginMember Long memberId, @RequestParam(defaultValue = "60") int minutes) {
+        adminPolicy.requireAdmin(memberId);
+        return systemMonitor.snapshot(Math.max(10, Math.min(SystemMonitor.KEEP_MINUTES, minutes)));
+    }
+
     @GetMapping("/stats")
     public Stats stats(@LoginMember Long memberId) {
         adminPolicy.requireAdmin(memberId);

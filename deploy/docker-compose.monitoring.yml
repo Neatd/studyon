@@ -1,0 +1,40 @@
+# 선택: Prometheus + Grafana (서버 메모리가 넉넉할 때. 2GB 한 대에서는 앱 안 "운영 → 시스템 상태"로 충분)
+#
+#   cd /opt/studyon
+#   docker compose -f docker-compose.prod.yml -f docker-compose.monitoring.yml up -d
+#   # 내 컴퓨터에서 SSH 터널로만 접속 (외부 포트를 열지 않는다)
+#   ssh -L 3001:127.0.0.1:3001 ubuntu@<서버 IP>   → http://localhost:3001  (admin / GRAFANA_ADMIN_PASSWORD)
+services:
+  prometheus:
+    image: prom/prometheus:v3.17.0
+    restart: unless-stopped
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.retention.time=7d
+    volumes:
+      - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus-data:/prometheus
+    mem_limit: 200m
+    depends_on:
+      - backend
+
+  grafana:
+    image: grafana/grafana-oss:12.4.17
+    restart: unless-stopped
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?set GRAFANA_ADMIN_PASSWORD in .env}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+    volumes:
+      - ./monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./monitoring/grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - grafana-data:/var/lib/grafana
+    ports:
+      - "127.0.0.1:3001:3000" # 서버 안에서만 열림 (SSH 터널로 접속)
+    mem_limit: 200m
+    depends_on:
+      - prometheus
+
+volumes:
+  prometheus-data:
+  grafana-data:

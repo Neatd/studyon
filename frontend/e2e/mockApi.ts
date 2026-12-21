@@ -258,6 +258,29 @@ export async function mockApi(page: Page, options: { termsAgreed?: boolean; admi
     if (path.startsWith('/invites/')) return json(route, 404, { status: 404, code: 'INVALID_INVITE', detail: '초대 링크가 올바르지 않아요.' })
     if (path === '/reports' && method === 'POST') return route.fulfill({ status: 201 })
     if (path === '/admin/me') return json(route, 200, { admin: options.admin ?? false })
+    if (path === '/admin/system') {
+      const samples = Array.from({ length: 60 }, (_, i) => ({
+        at: `2026-12-21T${String(12 + Math.floor(i / 60)).padStart(2, '0')}:${String(i % 60).padStart(2, '0')}:00`,
+        requests: 40 + (i % 7) * 5, serverErrors: i === 42 ? 2 : 0, clientErrors: 1, meanMs: 35 + (i % 5) * 6,
+        withinSloPercent: i === 42 ? 88 : 98, heapUsedMb: 180 + (i % 10) * 4, cpuPercent: 6 + (i % 4), dbActive: 1, dbPending: 0,
+        aiCalls: i % 9 === 0 ? 1 : 0, aiFailures: 0, loginFailures: 0, rateLimited: 0,
+      }))
+      return json(route, 200, {
+        current: {
+          at: '2026-12-21T13:00:00', uptimeMinutes: 1500, heapUsedMb: 214, heapMaxMb: 525, cpuPercent: 7, threads: 41, gcPauses: 120,
+          gcPauseMs: 830, dbActive: 1, dbIdle: 9, dbPending: 0, dbMax: 10, requests: 182340, serverErrors: 3, withinSloPercent: 97, sloMs: 300,
+        },
+        samples,
+        endpoints: [
+          { method: 'GET', uri: '/api/analytics/me', requests: 820, serverErrors: 0, clientErrors: 0, meanMs: 84, maxMs: 410, withinSloPercent: 96 },
+          { method: 'POST', uri: '/api/notebooks/{notebookId}/messages/stream', requests: 95, serverErrors: 2, clientErrors: 3, meanMs: 6400, maxMs: 21000, withinSloPercent: 0 },
+          { method: 'GET', uri: '/api/rankings/members', requests: 5200, serverErrors: 0, clientErrors: 0, meanMs: 12, maxMs: 380, withinSloPercent: 99 },
+        ],
+        caches: [{ name: 'rankings', hits: 4980, misses: 220, hitPercent: 95 }, { name: 'league', hits: 610, misses: 90, hitPercent: 87 }],
+        ai: { 'chat·success': 88, 'chat·failure': 2, 'quiz·success': 14 },
+        logins: { success: 412, failure: 37 },
+      })
+    }
     if (path === '/admin/stats') {
       return json(route, 200, {
         members: 1280, studies: 96, posts: 2210, studyLogs: 18452, openReports: openReports.length,

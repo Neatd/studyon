@@ -9,6 +9,7 @@ import { adminMeQuery, adminReportsQuery, adminStatsQuery } from '@/api/queries'
 import type { AdminDailyStat, ReportStatus } from '@/api/types'
 import { Pagination } from '@/components/Pagination'
 import { Badge, Button, Card, EmptyState, PageHeader, PageLoader } from '@/components/ui'
+import { SystemPanel } from '@/features/admin/SystemPanel'
 import { formatDateTime } from '@/lib/format'
 
 /** 운영자 화면: 핵심 지표 + 신고 처리 (ADMIN_EMAILS 로 지정한 계정만) */
@@ -19,8 +20,9 @@ export default function AdminPage() {
 
   return (
     <div className="space-y-8">
-      <PageHeader title="운영" description="서비스 지표와 신고를 확인해요." />
+      <PageHeader title="운영" description="서비스 지표, 시스템 상태, 신고를 확인해요." />
       <StatsSection />
+      <SystemPanel />
       <ReportsSection />
     </div>
   )

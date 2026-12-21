@@ -1,0 +1,18 @@
+# 모든 응답에 붙는 보안 헤더. 컨테이너가 시작할 때 envsubst 로 ${CSP_CONNECT_EXTRA} 만 채운다
+# (nginx 공식 이미지는 "정의된" 환경 변수만 치환하므로 $host 같은 nginx 변수는 그대로 남는다).
+#
+# CSP 로 허용하는 외부 출처와 이유
+#   script-src  cdn.jsdelivr.net   : MediaPipe 자세 인식 WASM 로더
+#               'wasm-unsafe-eval' : WebAssembly 컴파일 (eval 자체는 허용하지 않음)
+#   connect-src storage.googleapis.com : 자세 인식 모델 파일
+#               ${CSP_CONNECT_EXTRA}   : 화상 서버(LiveKit) 시그널링 주소. 배포마다 도메인이 달라 환경 변수로 받는다
+#   style-src   'unsafe-inline'    : React 의 style 속성·토스트 라이브러리. 스크립트가 아니라 영향이 작다
+add_header Content-Security-Policy "default-src 'self'; script-src 'self' https://cdn.jsdelivr.net 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https://cdn.jsdelivr.net https://storage.googleapis.com ${CSP_CONNECT_EXTRA}; media-src 'self' blob:; worker-src 'self' blob:; manifest-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'" always;
+# HTTPS 로만 접속하게 (앞단 Caddy 가 TLS 를 처리). 서브도메인(livekit.)도 HTTPS 뿐이라 includeSubDomains
+add_header Strict-Transport-Security "max-age=31536000; includeSubDomains" always;
+add_header X-Content-Type-Options "nosniff" always;
+add_header Referrer-Policy "strict-origin-when-cross-origin" always;
+add_header X-Frame-Options "DENY" always;
+add_header Cross-Origin-Opener-Policy "same-origin" always;
+# 카메라·마이크는 우리 사이트에서만, 위치 등 쓰지 않는 기능은 차단
+add_header Permissions-Policy "camera=(self), microphone=(self), geolocation=(), payment=(), usb=()" always;

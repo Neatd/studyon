@@ -32,7 +32,7 @@ spring:
     type: caffeine
     cache-names: rankings,league
     caffeine:
-      spec: maximumSize=500,expireAfterWrite=60s   # 랭킹은 1분 늦게 반영돼도 괜찮다
+      spec: maximumSize=500,expireAfterWrite=60s,recordStats   # 랭킹은 1분 늦게 반영돼도 괜찮다. recordStats: 적중률 지표
   servlet:
     multipart:
       max-file-size: 20MB      # app.ai.max-pdf-megabytes 보다 조금 크게 (서비스에서 다시 검사)
@@ -56,6 +56,10 @@ management:
   metrics:
     tags:
       application: studyon
+    distribution:
+      # 응답 시간 목표(SLO) 버킷: "300ms 안에 응답한 비율"을 운영자 화면·Prometheus 에서 본다 (SystemMonitor.SLO 와 같은 값)
+      slo:
+        "[http.server.requests]": 100ms,300ms,1s
 
 springdoc:
   swagger-ui:

@@ -40,6 +40,7 @@ import type {
   StudyLogSummary,
   StudyMember,
   StudyPlan,
+  SystemSnapshot,
   StudySummary,
   Subject,
   SubjectStats,
@@ -72,6 +73,7 @@ export const keys = {
   invite: (code: string) => ['invites', code] as const,
   adminMe: ['admin', 'me'] as const,
   adminStats: ['admin', 'stats'] as const,
+  adminSystem: (minutes: number) => ['admin', 'system', minutes] as const,
   adminReports: (status: string, page: number) => ['admin', 'reports', status, page] as const,
   notebooks: ['notebooks'] as const,
   notebook: (id: number) => ['notebooks', id] as const,
@@ -380,3 +382,11 @@ export const analyticsQuery = queryOptions({
   queryKey: keys.analytics,
   queryFn: async () => (await api.get<LearningReport>('/analytics/me')).data,
 })
+
+/** 운영자: 시스템 상태 (30초마다 새로고침) */
+export const adminSystemQuery = (minutes: number) =>
+  queryOptions({
+    queryKey: keys.adminSystem(minutes),
+    queryFn: async () => (await api.get<SystemSnapshot>('/admin/system', { params: { minutes } })).data,
+    refetchInterval: 30_000,
+  })

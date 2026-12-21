@@ -193,6 +193,12 @@ test('운영자는 지표를 보고 신고를 숨김 처리한다', async ({ pag
   await expect(page.getByText('1,280')).toBeVisible()
   await expect(page.getByText('94분/일')).toBeVisible()
   await expect(page.getByText('누적 3건')).toBeVisible()
+  // 시스템 상태
+  const system = page.getByRole('region', { name: '시스템 상태' })
+  await expect(system.getByText('214 / 525MB')).toBeVisible()
+  await expect(system.getByText('97%', { exact: true })).toBeVisible()
+  await expect(system.getByText('/api/notebooks/{notebookId}/messages/stream')).toBeVisible()
+  await expect(system.getByText('chat·failure')).toBeVisible()
   await page.getByRole('button', { name: '숨기기' }).click()
   await expect(page.getByText('숨김 처리했어요 (신고 3건).')).toBeVisible()
   await expect(page.getByText('신고가 없어요')).toBeVisible()

@@ -766,3 +766,57 @@ export interface LearningReport {
   weekly: WeeklyReport
   insights: Insight[]
 }
+
+// ── 운영: 시스템 상태 ──
+
+export interface SystemSample {
+  at: string
+  requests: number
+  serverErrors: number
+  clientErrors: number
+  meanMs: number | null
+  withinSloPercent: number | null
+  heapUsedMb: number
+  cpuPercent: number
+  dbActive: number
+  dbPending: number
+  aiCalls: number
+  aiFailures: number
+  loginFailures: number
+  rateLimited: number
+}
+
+export interface SystemSnapshot {
+  current: {
+    at: string
+    uptimeMinutes: number
+    heapUsedMb: number
+    heapMaxMb: number
+    cpuPercent: number
+    threads: number
+    gcPauses: number
+    gcPauseMs: number
+    dbActive: number
+    dbIdle: number
+    dbPending: number
+    dbMax: number
+    requests: number
+    serverErrors: number
+    withinSloPercent: number | null
+    sloMs: number
+  }
+  samples: SystemSample[]
+  endpoints: {
+    method: string
+    uri: string
+    requests: number
+    serverErrors: number
+    clientErrors: number
+    meanMs: number
+    maxMs: number
+    withinSloPercent: number | null
+  }[]
+  caches: { name: string; hits: number; misses: number; hitPercent: number | null }[]
+  ai: Record<string, number>
+  logins: Record<string, number>
+}

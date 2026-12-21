@@ -1,0 +1,14 @@
+# gitleaks 설정: 기본 규칙 + 테스트용 가짜 값 제외
+[extend]
+useDefault = true
+
+[allowlist]
+description = "테스트 전용 값 (운영 비밀 아님)"
+paths = [
+  # 테스트 JWT·LiveKit 비밀, 웹 푸시 RFC 8291 예제 키
+  '''backend/src/test/''',
+  # E2E 가짜 토큰
+  '''frontend/e2e/''',
+  # 예시 환경 파일 (값이 비어 있거나 자리표시자)
+  '''deploy/server-env\.example''',
+]

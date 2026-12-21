@@ -44,7 +44,17 @@
 
 ## 4. 지표 (Prometheus)
 
-`/actuator/prometheus` 는 외부에서 막혀 있어요. 서버 안에서 다음처럼 확인해요.
+**가장 쉬운 방법: 운영 → 시스템 상태.** 앱이 1분마다 지표를 찍어 최근 24시간을 보여줘요 (별도 서버 없음).
+
+| 보는 곳 | 정상 | 손볼 때 |
+|---|---|---|
+| 300ms 안에 응답 (AI 스트리밍 제외) | 95% 이상 (초록) | 90% 아래면 엔드포인트 표의 위쪽부터 |
+| 5xx 오류 | 0건 | 늘면 같은 시각의 백엔드 로그(`X-Request-Id`)를 확인 |
+| 힙 · CPU | 힙이 톱니 모양으로 오르내림 | 계속 오르기만 하면 메모리 누수 의심 |
+| DB 커넥션 대기 | 0 | 대기가 생기면 느린 쿼리가 커넥션을 오래 잡고 있음 |
+| 캐시 적중률 (rankings·league) | 80% 이상 | 낮으면 캐시 키가 너무 잘게 나뉜 것 |
+
+원본 지표는 `/actuator/prometheus` 에 있고, 외부에서는 막혀 있어요. 서버 안에서 다음처럼 확인해요.
 
 ```bash
 docker compose -f docker-compose.prod.yml exec backend wget -qO- localhost:8080/actuator/prometheus | grep studyon_
@@ -59,6 +69,22 @@ docker compose -f docker-compose.prod.yml exec backend wget -qO- localhost:8080/
 | `studyon_mail_total{result}` | 메일 발송(sent) · 실패(failure) · 로그 대체(logged) |
 | `studyon_coach_generate_seconds` | AI 코치 응답 시간 (AI/RULE 별) |
 | `studyon_ai_call_seconds{feature,outcome}` · `studyon_quiz_generated_total{by}` | AI 노트북 호출 시간·실패, 문제집이 AI/오프라인 중 무엇으로 만들어졌는지 |
+| `http_server_requests_seconds_bucket{le="0.3"}` | 300ms 안에 끝난 요청 수 (응답 시간 목표, SLO) |
+| `cache_gets_total{cache,result}` | 랭킹·리그 캐시 적중/실패 |
+
+### Grafana 로 보기 (선택)
+
+서버 메모리가 넉넉하면(4GB 이상 권장) Prometheus + Grafana 를 같이 띄울 수 있어요. 대시보드(15개 패널)는 자동으로 등록돼요.
+
+```bash
+cd /opt/studyon
+echo "GRAFANA_ADMIN_PASSWORD=$(openssl rand -hex 16)" >> .env   # 한 번만
+docker compose --env-file .env -f docker-compose.prod.yml -f docker-compose.monitoring.yml up -d
+# 내 컴퓨터에서 (Grafana 는 서버 안에서만 열려 있음)
+ssh -L 3001:127.0.0.1:3001 ubuntu@<서버 IP>     # → http://localhost:3001 (admin / 위 비밀번호)
+```
+
+끌 때는 `docker compose -f docker-compose.prod.yml -f docker-compose.monitoring.yml stop prometheus grafana`.
 
 ## 5. 비용 (예산 0원 기준)
 

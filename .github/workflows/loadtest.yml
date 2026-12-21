@@ -1,0 +1,94 @@
+name: Load test
+
+# 로그인 사용자 여정 부하 테스트 (docs/loadtest/user-journey.js)
+# - 운영과 같은 MySQL 8.4, 대량 데이터(회원 2만 · 학습 기록 60만 건)를 먼저 넣고
+# - 백엔드는 운영 서버처럼 CPU 2개 · 힙 525MB 로 묶어서 (Lightsail 2GB, 컨테이너 700MB 의 75%)
+# - k6 로 최대 100명이 동시에 대시보드 → 기록 저장 → 리그·분석·랭킹을 반복
+# 결과 표는 실행 화면의 Summary, 원본은 loadtest-results 아티팩트.
+on:
+  workflow_dispatch:
+    inputs:
+      peak_vus:
+        description: '최대 동시 사용자 (VU)'
+        default: '100'
+  push:
+    branches: [main]
+    paths:
+      - docs/loadtest/**
+      - .github/workflows/loadtest.yml
+
+jobs:
+  journey:
+    name: User journey (MySQL 8.4, 100 VU)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    services:
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_DATABASE: studyon
+          MYSQL_USER: studyon
+          MYSQL_PASSWORD: loadtest
+          MYSQL_ROOT_PASSWORD: loadtest-root
+        ports: ['3306:3306']
+        options: >-
+          --health-cmd="mysqladmin ping -h localhost" --health-interval=5s --health-timeout=5s --health-retries=30
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Build
+        working-directory: backend
+        run: ./gradlew bootJar --no-daemon -x test
+
+      - name: Start backend with bulk data
+        env:
+          SPRING_PROFILES_ACTIVE: prod,loadtest
+          DB_URL: jdbc:mysql://127.0.0.1:3306/studyon?serverTimezone=Asia/Seoul&characterEncoding=UTF-8&allowPublicKeyRetrieval=true&useSSL=false&rewriteBatchedStatements=true
+          DB_USERNAME: studyon
+          DB_PASSWORD: loadtest
+          JWT_SECRET: loadtest-jwt-secret-loadtest-jwt-secret-0123456789
+          LIVEKIT_API_SECRET: loadtest-livekit-secret-loadtest-0123456789
+          RATE_LIMIT_AUTH: '100000'
+          RATE_LIMIT_API: '100000'
+          DEMO_DATA: 'false'
+        run: |
+          # CPU 0,1 번만 사용 (k6 는 나머지 코어에서)
+          nohup taskset -c 0,1 java -Xmx525m -jar backend/build/libs/*.jar > backend.log 2>&1 &
+          for i in $(seq 1 180); do
+            if grep -q '대량 데이터 생성 완료' backend.log; then grep '대량 데이터 생성 완료' backend.log | tail -1; exit 0; fi
+            if ! pgrep -f 'build/libs' > /dev/null; then tail -50 backend.log; exit 1; fi
+            sleep 5
+          done
+          tail -50 backend.log; exit 1
+
+      - uses: grafana/setup-k6-action@v1
+      - name: Run k6
+        run: |
+          taskset -c 2,3 k6 run --quiet \
+            -e BASE_URL=http://127.0.0.1:8080 \
+            -e PEAK_VUS=${{ inputs.peak_vus || '100' }} \
+            -e USERS=${{ inputs.peak_vus || '100' }} \
+            docs/loadtest/user-journey.js
+
+      - name: Publish summary
+        if: always()
+        run: |
+          if [ -f loadtest-summary.md ]; then cat loadtest-summary.md >> "$GITHUB_STEP_SUMMARY"; fi
+          echo '### 서버 상태 (끝난 직후)' >> "$GITHUB_STEP_SUMMARY"
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+          curl -s http://127.0.0.1:8080/actuator/prometheus \
+            | grep -E '^(jvm_memory_used_bytes\{area="heap"|jvm_memory_max_bytes\{area="heap"|hikaricp_connections_(active|pending|max)|jvm_gc_pause_seconds_(count|sum)|jvm_threads_live|process_cpu_usage)' \
+            >> "$GITHUB_STEP_SUMMARY" || true
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: loadtest-results
+          path: |
+            loadtest-summary.md
+            loadtest-summary.json
+            backend.log
