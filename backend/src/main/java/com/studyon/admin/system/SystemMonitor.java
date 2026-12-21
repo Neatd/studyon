@@ -33,7 +33,7 @@ import java.util.concurrent.TimeUnit;
 @RequiredArgsConstructor
 public class SystemMonitor {
 
-    static final int KEEP_MINUTES = 24 * 60;
+    public static final int KEEP_MINUTES = 24 * 60;
     /** 응답 시간 목표 (SLO): application.yml 의 management.metrics.distribution.slo 와 같은 값 */
     static final Duration SLO = Duration.ofMillis(300);
 
