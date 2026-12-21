@@ -45,6 +45,7 @@ import type {
   Subject,
   SubjectStats,
   TogetherState,
+  ExamPrep,
 } from './types'
 
 /**
@@ -97,6 +98,7 @@ export const keys = {
   subjects: ['subjects'] as const,
   subjectStats: (days: number) => ['subjects', 'stats', days] as const,
   exams: ['exams'] as const,
+  examPrep: (examId: number) => ['exams', examId, 'prep'] as const,
   ranking: (type: 'members' | 'studies', period: RankingPeriod) => ['rankings', type, period] as const,
   game: ['game', 'me'] as const,
   analytics: ['analytics', 'me'] as const,
@@ -399,4 +401,10 @@ export const togetherQuery = (studyId: number) =>
     queryKey: keys.together(studyId),
     queryFn: async () => (await api.get<TogetherState>(`/studies/${studyId}/together`)).data,
     refetchInterval: 30_000,
+  })
+
+export const examPrepQuery = (examId: number) =>
+  queryOptions({
+    queryKey: keys.examPrep(examId),
+    queryFn: async () => (await api.get<ExamPrep>(`/exams/${examId}/prep`)).data,
   })

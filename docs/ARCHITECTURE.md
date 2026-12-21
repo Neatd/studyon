@@ -80,7 +80,7 @@ flowchart TB
 
 ```mermaid
 flowchart TB
-    learn["<b>학습</b><br/>notebook · quiz · flashcard · planner · coach"]
+    learn["<b>학습</b><br/>notebook · quiz · flashcard · planner · examprep · coach"]
     social["<b>소셜 · 동기 부여</b><br/>study · post · video · presence · together · game · analytics · report"]
     core["<b>핵심</b><br/>member · auth · studylog · subject"]
     ai["<b>ai</b><br/>GeminiClient · 하루 한도 · 검증"]
@@ -102,6 +102,7 @@ flowchart TB
 | `studylog` · `subject` | 집중 기록 검증·저장, 랭킹(60초 캐시), 연속 기록, 과목·시험 |
 | `notebook` · `quiz` · `flashcard` | PDF RAG 질의(SSE), 가이드·마인드맵, 문제집·채점·오답 분석, SM-2 복습 |
 | `planner` · `coach` | 규칙으로 뼈대를 짜고 AI 는 문구만 다듬는 7일 계획, 주간 코치 |
+| `examprep` | 시험 ↔ 노트북 연결, 개념 숙련도로 준비도·모의고사·간격 반복 계획 (`ExamPrepPlanner` 순수 함수, 저장하지 않고 매번 계산) |
 | `game` · `analytics` | XP·배지·리그·챌린지, 학습 패턴 분석과 주간 리포트 — **둘 다 기록에서 계산하는 순수 함수가 핵심** |
 | `notification` · `push` | 앱 안 알림 + 커밋 후 웹 푸시 (라이브러리 없이 RFC 8291/8292 구현) |
 | `admin` | 운영 지표, 신고 처리, 시스템 상태(앱 안 1분 단위 지표) |
@@ -195,11 +196,11 @@ XP·리그 순위·리포트를 따로 쌓지 않으므로 기록이 지워지�
 
 | 종류 | 무엇을 | 어디서 |
 |---|---|---|
-| 단위 테스트 | 순수 함수(XP·배지·분석·SM-2·푸시 암호화·파서) | JUnit, Vitest |
+| 단위 테스트 | 순수 함수(XP·배지·분석·SM-2·시험 대비 계획·함께 집중 타이머·푸시 암호화·파서) | JUnit, Vitest |
 | 통합 테스트 | API 권한(남의 자원 404·403), 검증, 알림 연쇄 | MockMvc + H2 |
 | 동시성·성능 | 정원 초과 방지 락, 랭킹 쿼리 실행 계획 | Testcontainers MySQL, `perf.yml` |
 | 부하 | 로그인 사용자 여정 100 VU | k6, `loadtest.yml` |
-| E2E | 주요 화면 흐름 23개 | Playwright (가짜 API) |
+| E2E | 주요 화면 흐름 24개 | Playwright (가짜 API) |
 | 보안 | 정적 분석·비밀 값·의존성·설정·운영 헤더 | `security.yml`, [SECURITY.md](SECURITY.md) |
 | 운영 | 요청·오류·응답 시간 목표(300ms)·자원 | 운영 → 시스템 상태, `/actuator/prometheus` |
 

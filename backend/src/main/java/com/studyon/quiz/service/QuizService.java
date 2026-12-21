@@ -96,6 +96,11 @@ public class QuizService {
     private final Clock clock;
 
     public QuizView generate(Long memberId, Long notebookId, QuizRequest request) {
+        return generate(memberId, notebookId, request, null);
+    }
+
+    /** title: 정해진 제목을 쓸 때 (시험 대비 모의고사 "○○ 모의고사 2회") */
+    public QuizView generate(Long memberId, Long notebookId, QuizRequest request, String title) {
         Notebook notebook = access.requireOwner(notebookId, memberId);
         Passages passages = context.spread(notebookId, request.sourceIds(), request.focus(), BUDGET);
         Set<QuestionType> types = EnumSet.copyOf(request.types());
@@ -109,8 +114,10 @@ public class QuizService {
         if (generated.questions().isEmpty()) {
             throw new BusinessException(ErrorCode.QUIZ_GENERATION_FAILED);
         }
-        String title = generated.title() != null ? generated.title()
-                : notebook.getTitle() + " · " + (request.focus() == null || request.focus().isBlank() ? "전체" : request.focus().strip()) + " 문제";
+        if (title == null) {
+            title = generated.title() != null ? generated.title()
+                    : notebook.getTitle() + " · " + (request.focus() == null || request.focus().isBlank() ? "전체" : request.focus().strip()) + " 문제";
+        }
         Quiz quiz = quizRepository.save(new Quiz(notebookId, memberId, truncate(title, 100), request.difficulty(),
                 generated.questions().size(), generatedBy, LocalDateTime.now(clock)));
         List<QuizQuestion> saved = new ArrayList<>();

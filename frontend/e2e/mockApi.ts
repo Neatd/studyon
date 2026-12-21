@@ -1,7 +1,7 @@
 import type { Page, Route } from '@playwright/test'
 
 /** 테스트용 가짜 백엔드. 로그인 전에는 refresh 가 401 이고, 로그인하면 토큰을 준다. */
-export async function mockApi(page: Page, options: { termsAgreed?: boolean; admin?: boolean; newBadge?: boolean } = {}) {
+export async function mockApi(page: Page, options: { termsAgreed?: boolean; admin?: boolean; newBadge?: boolean; seedNotebook?: boolean } = {}) {
   let loggedIn = false
   let joined = false
   const nb = {
@@ -27,6 +27,47 @@ export async function mockApi(page: Page, options: { termsAgreed?: boolean; admi
         { memberId: 1, nickname: '테스터', away: together.away, joinedAt: now - 1000 },
       ],
       serverTime: now,
+    }
+  }
+  if (options.seedNotebook) nb.list.push({ id: 21, title: '데이터베이스', emoji: '📗', sourceCount: 1, updatedAt: '2026-12-13T09:00:00' })
+  // 시험 대비: 노트북을 고르면 계획이 생긴다 (시험은 등록할 때 D-10)
+  const prep = { notebookId: null as number | null, mocks: [] as { round: number; quizId: number; createdAt: string; percent: number | null }[] }
+  const prepOf = (examId: number) => {
+    const exam = exams.find((e) => e.id === examId)!
+    const base = { id: exam.id, title: exam.title, examDate: exam.examDate, dDay: exam.dDay }
+    if (prep.notebookId === null) {
+      return { exam: { ...base, notebookId: null, notebookTitle: null }, readiness: null, counts: { mastered: 0, learning: 0, weak: 0, untested: 0 }, concepts: [], untested: [], mocks: [], plan: null }
+    }
+    const day = (d: number, tasks: unknown[]) => {
+      const date = new Date(`${exam.examDate}T00:00:00Z`)
+      date.setUTCDate(date.getUTCDate() - d)
+      return { date: date.toISOString().slice(0, 10), dDay: d, tasks }
+    }
+    const drill = { kind: 'WEAK_DRILL', title: '약점 개념 문제 5개', concepts: ['트랜잭션 격리', '인덱스'], minutes: 15, round: 0, done: false }
+    const days = [
+      day(10, [
+        { kind: 'MOCK_EXAM', title: '모의고사 1회 (15문제)', concepts: [], minutes: 25, round: 1, done: false },
+        { kind: 'CARD_REVIEW', title: '복습 카드 4장', concepts: [], minutes: 5, round: 0, done: false },
+      ]),
+      ...[9, 8, 6, 5, 4, 2].map((d) => day(d, [drill])),
+      day(7, [{ kind: 'MOCK_EXAM', title: '모의고사 2회 (15문제)', concepts: [], minutes: 25, round: 2, done: false }]),
+      day(3, [{ kind: 'MOCK_EXAM', title: '모의고사 3회 (15문제)', concepts: [], minutes: 25, round: 3, done: false }]),
+      day(1, [{ kind: 'FINAL_REVIEW', title: '총정리: 헷갈리는 개념만 카드로 다시 보기 (새 문제 X)', concepts: ['트랜잭션 격리', '인덱스', '정규화'], minutes: 30, round: 0, done: false }]),
+      day(0, [{ kind: 'EXAM_DAY', title: '시험 당일: 새로운 건 보지 말고 핵심만 가볍게', concepts: ['트랜잭션 격리'], minutes: 20, round: 0, done: false }]),
+    ].sort((a, b) => b.dDay - a.dDay)
+    return {
+      exam: { ...base, notebookId: prep.notebookId, notebookTitle: '데이터베이스' },
+      readiness: 52,
+      counts: { mastered: 1, learning: 1, weak: 2, untested: 1 },
+      concepts: [
+        { concept: '트랜잭션 격리', percent: 30, level: 'WEAK', observations: 3, correct: 1, lastSeen: '2026-12-19T10:00:00' },
+        { concept: '인덱스', percent: 55, level: 'WEAK', observations: 2, correct: 1, lastSeen: '2026-12-20T10:00:00' },
+        { concept: '정규화', percent: 70, level: 'LEARNING', observations: 2, correct: 1, lastSeen: '2026-12-20T10:00:00' },
+        { concept: '조인', percent: 90, level: 'MASTERED', observations: 4, correct: 4, lastSeen: '2026-12-18T10:00:00' },
+      ],
+      untested: ['뷰'],
+      mocks: prep.mocks,
+      plan: { readiness: 52, headline: 'D-10 · 준비도 52% · 약점 2개(트랜잭션 격리, 인덱스)부터 잡아요', days },
     }
   }
   let sharedSolved = false
@@ -182,6 +223,18 @@ export async function mockApi(page: Page, options: { termsAgreed?: boolean; admi
       })
     }
     if (path === '/exams' && method === 'GET') return json(route, 200, exams)
+    const prepMatch = path.match(/^\/exams\/(\d+)\/(prep|notebook|mocks)$/)
+    if (prepMatch) {
+      const examId = Number(prepMatch[1])
+      if (prepMatch[2] === 'notebook' && method === 'PUT') {
+        prep.notebookId = (route.request().postDataJSON() as { notebookId: number }).notebookId
+      }
+      if (prepMatch[2] === 'mocks' && method === 'POST') {
+        if (prep.mocks.length === 0) prep.mocks.push({ round: 1, quizId: 51, createdAt: '2026-12-21T20:00:00', percent: null })
+        return json(route, 201, { quizId: 51, round: 1 })
+      }
+      return json(route, 200, prepOf(examId))
+    }
     if (path === '/exams' && method === 'POST') {
       const body = route.request().postDataJSON() as { title: string; examDate: string }
       const exam = { id: exams.length + 1, title: body.title, examDate: body.examDate, subjectId: null, dDay: 10 }

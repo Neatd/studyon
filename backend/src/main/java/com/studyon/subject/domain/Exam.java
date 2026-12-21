@@ -40,6 +40,10 @@ public class Exam {
     @Column(name = "subject_id")
     private Long subjectId;
 
+    /** 시험 범위가 되는 AI 노트북 (시험 대비 모드) */
+    @Column(name = "notebook_id")
+    private Long notebookId;
+
     @CreatedDate
     @Column(name = "created_at", nullable = false, updatable = false)
     private LocalDateTime createdAt;
@@ -49,5 +53,9 @@ public class Exam {
         this.title = title;
         this.examDate = examDate;
         this.subjectId = subjectId;
+    }
+
+    public void linkNotebook(Long notebookId) {
+        this.notebookId = notebookId;
     }
 }

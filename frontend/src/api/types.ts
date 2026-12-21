@@ -851,3 +851,35 @@ export interface TogetherState {
   participants: TogetherParticipant[]
   serverTime: number
 }
+
+// ── 시험 대비 ─────────────────────────────────────────
+
+export type PrepTaskKind = 'MOCK_EXAM' | 'NEW_CONCEPTS' | 'WEAK_DRILL' | 'CARD_REVIEW' | 'FINAL_REVIEW' | 'EXAM_DAY'
+
+export interface PrepTask {
+  kind: PrepTaskKind
+  title: string
+  concepts: string[]
+  minutes: number
+  /** 모의고사 회차 (다른 할 일은 0) */
+  round: number
+  done: boolean
+}
+
+export interface PrepDay {
+  date: string
+  dDay: number
+  tasks: PrepTask[]
+}
+
+export interface ExamPrep {
+  exam: { id: number; title: string; examDate: string; dDay: number; notebookId: number | null; notebookTitle: string | null }
+  /** 확인한 개념이 없으면 null (진단 모의고사 먼저) */
+  readiness: number | null
+  counts: { mastered: number; learning: number; weak: number; untested: number }
+  concepts: ConceptMastery[]
+  untested: string[]
+  mocks: { round: number; quizId: number; createdAt: string; percent: number | null }[]
+  /** 노트북을 고르기 전에는 null */
+  plan: { readiness: number | null; headline: string; days: PrepDay[] } | null
+}

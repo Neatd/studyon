@@ -51,6 +51,8 @@ public enum ErrorCode {
     EXAM_NOT_FOUND(HttpStatus.NOT_FOUND, "시험 일정을 찾을 수 없습니다."),
     EXAM_LIMIT(HttpStatus.BAD_REQUEST, "다가오는 시험은 10개까지 등록할 수 있어요."),
     EXAM_IN_PAST(HttpStatus.BAD_REQUEST, "지난 날짜로는 시험을 등록할 수 없어요."),
+    EXAM_NO_NOTEBOOK(HttpStatus.BAD_REQUEST, "먼저 이 시험 범위의 AI 노트북을 골라 주세요."),
+    EXAM_OVER(HttpStatus.BAD_REQUEST, "이미 지난 시험이에요."),
 
     // 알림
     NOTIFICATION_NOT_FOUND(HttpStatus.NOT_FOUND, "알림을 찾을 수 없습니다."),

@@ -78,7 +78,7 @@ public final class ConceptMastery {
     }
 
     /** 띄어쓰기·대소문자·괄호 차이는 같은 개념으로 */
-    static String key(String concept) {
+    public static String key(String concept) {
         return concept.toLowerCase(Locale.ROOT).replaceAll("[\\s()（）\\[\\]·\\-_]", "");
     }
 }

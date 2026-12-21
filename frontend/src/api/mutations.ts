@@ -31,6 +31,7 @@ import type {
   Subject,
   TokenResponse,
   TogetherState,
+  ExamPrep,
   VideoToken,
 } from './types'
 
@@ -605,5 +606,25 @@ export function useTogetherAway(studyId: number) {
     mutationFn: async (away: boolean) => {
       await api.put(`/studies/${studyId}/together/away`, { away })
     },
+  })
+}
+
+// ── 시험 대비 ─────────────────────────────────────────
+
+export function useLinkExamNotebook(examId: number) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async (notebookId: number) => (await api.put<ExamPrep>(`/exams/${examId}/notebook`, { notebookId })).data,
+    onSuccess: (prep) => queryClient.setQueryData(keys.examPrep(examId), prep),
+  })
+}
+
+/** 모의고사 15문제 만들기 (AI 로 만들면 최대 1분 정도) */
+export function useStartMock(examId: number) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async () =>
+      (await api.post<{ quizId: number; round: number }>(`/exams/${examId}/mocks`, undefined, { timeout: 120_000 })).data,
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: keys.examPrep(examId) }),
   })
 }

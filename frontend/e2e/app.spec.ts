@@ -537,3 +537,38 @@ test('함께 집중: 스터디원과 같은 타이머를 시작하고, 자리 �
   await expect(page.getByRole('button', { name: '⏱ 함께 시작하기' })).toBeVisible()
   expect(logs).toHaveLength(1) // 휴식 중에 멈췄으니 더 남길 것이 없다
 })
+
+test('시험 대비: 시험에 노트북을 연결하면 준비도와 일정이 나오고, 오늘의 모의고사를 바로 푼다', async ({ page }) => {
+  await mockApi(page, { seedNotebook: true })
+  await loginAs(page)
+  await page.getByRole('button', { name: '+ 추가' }).click()
+  await page.getByLabel('시험 이름').fill('정보처리기사 필기')
+  await page.getByLabel('시험 날짜').fill(new Date(Date.now() + 10 * 86_400_000).toISOString().slice(0, 10))
+  await page.getByRole('button', { name: '저장' }).click()
+  await page.getByRole('link', { name: '정보처리기사 필기 시험 대비' }).click()
+
+  // 처음에는 시험 범위 노트북을 고른다
+  await expect(page.getByRole('heading', { name: '📝 정보처리기사 필기 대비' })).toBeVisible()
+  await page.getByLabel('시험 범위 노트북').selectOption({ label: '📗 데이터베이스' })
+  await page.getByRole('button', { name: '이 노트북으로 대비하기' }).click()
+
+  await expect(page.getByLabel('준비도')).toHaveText('52%')
+  await expect(page.getByText('D-10 · 준비도 52% · 약점 2개(트랜잭션 격리, 인덱스)부터 잡아요')).toBeVisible()
+  const today = page.getByRole('list', { name: '오늘 할 일' })
+  await expect(today.getByRole('listitem')).toHaveCount(2)
+  await expect(today.getByRole('listitem').nth(1)).toContainText('복습 카드 4장')
+  await expect(today.getByRole('link', { name: '복습하기' })).toHaveAttribute('href', '/review?notebook=21')
+
+  const schedule = page.getByRole('list', { name: '시험까지 일정' })
+  await expect(schedule.getByRole('listitem')).toHaveCount(10) // D-9 ~ D-0
+  await expect(schedule.getByRole('listitem').filter({ hasText: 'D-7' })).toContainText('모의고사 2회')
+  await expect(schedule.getByRole('listitem').filter({ hasText: 'D-1' })).toContainText('총정리')
+  await expect(page.getByText('아직 확인 안 함: 뷰')).toBeVisible()
+
+  // 모의고사 1회 → 문제 풀이 화면, 돌아오면 이어서 풀 수 있다
+  await today.getByRole('button', { name: '모의고사 보기' }).click()
+  await expect(page).toHaveURL(/\/quizzes\/51$/)
+  await page.goBack()
+  await expect(today.getByRole('button', { name: '이어서 풀기' })).toBeVisible()
+  await expect(page.getByRole('list', { name: '모의고사 점수' })).toContainText('안 풂')
+})

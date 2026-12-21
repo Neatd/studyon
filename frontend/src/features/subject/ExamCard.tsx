@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { clsx } from 'clsx'
 import { useState } from 'react'
+import { Link } from 'react-router'
 import { toast } from 'sonner'
 import { getErrorMessage } from '@/api/client'
 import { useCreateExam, useDeleteExam } from '@/api/mutations'
@@ -87,6 +88,13 @@ export function ExamCard() {
                 <p className="truncate text-sm font-medium">{exam.title}</p>
                 <p className="text-xs text-slate-400">{exam.examDate}</p>
               </div>
+              <Link
+                to={`/exams/${exam.id}`}
+                className="shrink-0 rounded-lg px-2 py-1 text-xs font-semibold text-brand-600 hover:bg-brand-50"
+                aria-label={`${exam.title} 시험 대비`}
+              >
+                대비하기 →
+              </Link>
               <button
                 type="button"
                 className="text-xs text-slate-400 opacity-0 group-hover:opacity-100 hover:text-rose-600 focus:opacity-100"
