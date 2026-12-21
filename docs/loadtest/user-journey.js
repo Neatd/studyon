@@ -67,7 +67,12 @@ export function setup() {
 }
 
 export default function ({ tokens }) {
-  const auth = { Authorization: `Bearer ${tokens[(__VU - 1) % tokens.length]}` }
+  journey(tokens[(__VU - 1) % tokens.length])
+}
+
+/** 학습자 한 바퀴 (capacity.js 도 같은 흐름을 쓴다) */
+export function journey(token) {
+  const auth = { Authorization: `Bearer ${token}` }
   const get = (path, name) => ['GET', `${BASE}/api${path}`, null, { headers: auth, tags: { name, kind: 'read' } }]
 
   group('대시보드', () => {

@@ -93,6 +93,48 @@ public class BulkSeeder {
         return inserted;
     }
 
+    /**
+     * 오래 쓴 회원: veteran-{i}@load.studyon.dev (비밀번호 password1234), 지난 days 일 동안 하루 0~2세션.
+     * 처리 한계 측정(k6 capacity.js)이 이 계정들로 로그인해서, 누적 계산(내 레벨·배지·분석)이 가장 무거운 경우를 본다.
+     * 이미 있으면 건너뛴다 (로컬에서 다시 띄워도 이메일이 겹치지 않게).
+     */
+    public int seedVeterans(int count, int days, LocalDateTime now) {
+        Integer existing = jdbc.queryForObject("select count(*) from members where email like 'veteran-%@load.studyon.dev'", Integer.class);
+        if (count <= 0 || existing != null && existing > 0) {
+            return 0;
+        }
+        Long before = jdbc.queryForObject("select coalesce(max(id), 0) from members", Long.class);
+        String memberSql = "insert into members (email, password, nickname, created_at, updated_at) values (?, ?, ?, ?, ?)";
+        List<Object[]> batch = new ArrayList<>();
+        Timestamp joined = Timestamp.valueOf(now.minusDays(days + 1L));
+        for (int i = 0; i < count; i++) {
+            batch.add(new Object[]{"veteran-" + i + "@load.studyon.dev", passwordHash, "고인물" + i, joined, joined});
+            flushIfFull(batch, memberSql);
+        }
+        flush(batch, memberSql);
+
+        String logSql = "insert into study_logs (member_id, study_id, started_at, ended_at, focus_seconds, posture_warnings, posture_score, created_at) "
+                + "values (?, ?, ?, ?, ?, ?, ?, ?)";
+        int inserted = 0;
+        for (int i = 0; i < count; i++) {
+            long memberId = before + 1 + i;
+            for (int d = days; d >= 1; d--) {
+                int sessions = random.nextInt(3); // 0~2, 평균 하루 1세션
+                for (int k = 0; k < sessions; k++) {
+                    int minutes = 20 + random.nextInt(70);
+                    LocalDateTime started = now.minusDays(d).withHour(7 + k * 6 + random.nextInt(5)).withMinute(random.nextInt(60));
+                    Timestamp startTs = Timestamp.valueOf(started);
+                    batch.add(new Object[]{memberId, null, startTs, Timestamp.valueOf(started.plusMinutes(minutes)),
+                            minutes * 60, random.nextInt(6), 60 + random.nextInt(40), startTs});
+                    inserted++;
+                    flushIfFull(batch, logSql);
+                }
+            }
+        }
+        flush(batch, logSql);
+        return inserted;
+    }
+
     private void flushIfFull(List<Object[]> batch, String sql) {
         if (batch.size() >= BATCH) {
             flush(batch, sql);

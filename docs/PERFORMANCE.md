@@ -123,9 +123,32 @@ p95 300ms 미만, 실패율 1% 미만을 통과 기준으로 둬요. 로컬에�
 - GitHub 러너 CPU 가 Lightsail 보다 빨라요. 코어 수(2)와 힙(525MB)은 맞췄지만 코어당 성능은 다릅니다.
 <!-- /LOADTEST_RESULTS -->
 
+## 처리 한계 측정 (계단식)
+
+위 여정 테스트는 "100명에서 괜찮은가"만 봐요. 어디까지 버티는지, 버거워지면 무엇이 먼저 막히는지는
+동시 사용자를 계단식으로 올리며 따로 측정해요.
+
+| 항목 | 값 |
+|---|---|
+| 스크립트 | `docs/loadtest/capacity.js` (여정은 `user-journey.js` 의 `journey()` 를 그대로 씀) |
+| 실행 | **Load test** 워크플로를 수동 실행하며 `scenario: capacity`, `steps` (기본 100 → 200 → 300 → 400 → 600 → 800) |
+| 계단 | 단계마다 30초 동안 올리고 **90초 유지**. 유지 구간의 요청만 그 단계의 지표로 셈 |
+| 회원 | **2년 치 기록(하루 0~2세션)이 있는 회원** `veteran-*` 으로 로그인 → 누적 XP·배지·분석이 가장 무거운 경우 |
+| 서버 조건 | MySQL 을 운영과 같은 설정(버퍼 풀 128MB, 최대 연결 40)으로 띄우고 **백엔드와 같은 CPU 2개를 나눠 씀** (운영 서버와 같은 구조). 백엔드 힙 525MB |
+| 같이 보는 것 | 단계별 초당 요청·실패율·읽기/쓰기 p95 + 서버 CPU · DB 커넥션 사용/대기 · 힙 · GC (`/actuator/prometheus` 를 테스트가 함께 읽음) |
+| 처리 한계 | 실패율 1% 미만, 읽기 p95 300ms, 쓰기 p95 500ms 를 모두 지킨 마지막 단계 |
+
+VU 한 명은 1~5초마다 다음 화면으로 넘어가는 아주 바쁜 사용자예요. 실제 사람은 한 화면에 훨씬 오래 머무니까
+"VU 수 = 동시 접속자 수"가 아니라, 같은 초당 요청을 만드는 실제 사용자는 그보다 몇 배 많아요.
+
+<!-- CAPACITY_RESULTS -->
+<!-- /CAPACITY_RESULTS -->
+
 로컬에서 직접 돌릴 때:
 
 ```bash
 cd backend && RATE_LIMIT_AUTH=100000 RATE_LIMIT_API=100000 SPRING_PROFILES_ACTIVE=local,loadtest ./gradlew bootRun
 k6 run -e BASE_URL=http://localhost:8080 -e PEAK_VUS=50 docs/loadtest/user-journey.js
+# 처리 한계: 서버를 LOADTEST_VETERANS=300 도 붙여 띄운 뒤
+k6 run -e BASE_URL=http://localhost:8080 -e STEPS=100,200,300 docs/loadtest/capacity.js
 ```

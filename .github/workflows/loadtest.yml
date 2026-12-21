@@ -1,16 +1,26 @@
 name: Load test
 
-# 로그인 사용자 여정 부하 테스트 (docs/loadtest/user-journey.js)
-# - 운영과 같은 MySQL 8.4, 대량 데이터(회원 2만 · 학습 기록 60만 건)를 먼저 넣고
-# - 백엔드는 운영 서버처럼 CPU 2개 · 힙 525MB 로 묶어서 (Lightsail 2GB, 컨테이너 700MB 의 75%)
-# - k6 로 최대 100명이 동시에 대시보드 → 기록 저장 → 리그·분석·랭킹을 반복
-# 결과 표는 실행 화면의 Summary, 원본은 loadtest-results 아티팩트.
+# 부하 테스트 두 가지 (결과 표는 실행 화면의 Summary, 원본은 loadtest-results 아티팩트)
+# - journey : 로그인 사용자 여정 (docs/loadtest/user-journey.js), 최대 peak_vus 명
+# - capacity: 처리 한계 측정 (docs/loadtest/capacity.js), steps 의 계단마다 90초씩 유지하며 어디서 기준을 넘는지
+#             2년 치 기록이 있는 회원으로 로그인해 누적 계산이 가장 무거운 경우를 본다
+# 운영(Lightsail 2GB)과 맞춘 것:
+# - MySQL 8.4 를 운영과 같은 설정(버퍼 풀 128MB, 최대 연결 40)으로 띄우고, 백엔드와 **같은 CPU 2개를 나눠 쓰게** 묶는다
+# - 백엔드는 CPU 2개 · 힙 525MB (컨테이너 700MB 의 75%), k6 는 나머지 코어에서
 on:
   workflow_dispatch:
     inputs:
+      scenario:
+        description: 'journey(사용자 여정) 또는 capacity(처리 한계)'
+        type: choice
+        options: [journey, capacity]
+        default: journey
       peak_vus:
-        description: '최대 동시 사용자 (VU)'
+        description: 'journey: 최대 동시 사용자 (VU)'
         default: '100'
+      steps:
+        description: 'capacity: 단계별 동시 사용자 (쉼표로)'
+        default: '100,200,300,400,600,800'
   push:
     branches: [main]
     paths:
@@ -18,21 +28,14 @@ on:
       - .github/workflows/loadtest.yml
 
 jobs:
-  journey:
-    name: User journey (MySQL 8.4, 100 VU)
+  load:
+    name: ${{ inputs.scenario == 'capacity' && 'Capacity (계단식, 2년 치 회원)' || 'User journey' }} · MySQL 8.4 운영 설정
     runs-on: ubuntu-latest
-    timeout-minutes: 30
-    services:
-      mysql:
-        image: mysql:8.4
-        env:
-          MYSQL_DATABASE: studyon
-          MYSQL_USER: studyon
-          MYSQL_PASSWORD: loadtest
-          MYSQL_ROOT_PASSWORD: loadtest-root
-        ports: ['3306:3306']
-        options: >-
-          --health-cmd="mysqladmin ping -h localhost" --health-interval=5s --health-timeout=5s --health-retries=30
+    timeout-minutes: 45
+    env:
+      SCENARIO: ${{ inputs.scenario || 'journey' }}
+      PEAK_VUS: ${{ inputs.peak_vus || '100' }}
+      STEPS: ${{ inputs.steps || '100,200,300,400,600,800' }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-java@v5
@@ -43,6 +46,20 @@ jobs:
       - name: Build
         working-directory: backend
         run: ./gradlew bootJar --no-daemon -x test
+
+      - name: Start MySQL (운영 설정, 백엔드와 같은 CPU 0·1)
+        run: |
+          docker run -d --name mysql --cpuset-cpus=0,1 -p 3306:3306 \
+            -e MYSQL_DATABASE=studyon -e MYSQL_USER=studyon -e MYSQL_PASSWORD=loadtest \
+            -e MYSQL_ROOT_PASSWORD=loadtest-root -e TZ=Asia/Seoul \
+            mysql:8.4 --character-set-server=utf8mb4 --collation-server=utf8mb4_unicode_ci \
+            --innodb-buffer-pool-size=128M --performance-schema=OFF --max-connections=40 --disable-log-bin
+          # 초기화 중의 임시 서버는 TCP 를 받지 않으므로, TCP 로 접속되면 진짜 서버가 뜬 것
+          for i in $(seq 1 90); do
+            if docker exec mysql mysql -h127.0.0.1 -ustudyon -ploadtest studyon -e 'select 1' > /dev/null 2>&1; then exit 0; fi
+            sleep 2
+          done
+          docker logs mysql | tail -30; exit 1
 
       - name: Start backend with bulk data
         env:
@@ -57,6 +74,11 @@ jobs:
           DEMO_DATA: 'false'
         run: |
           # CPU 0,1 번만 사용 (k6 는 나머지 코어에서)
+          # capacity: 2년 치 기록이 있는 회원(veteran-*)을 최대 VU 만큼 만든다
+          if [ "$SCENARIO" = capacity ]; then
+            MAX=$(echo "$STEPS" | tr ',' '\n' | sort -n | tail -1)
+            export LOADTEST_VETERANS=$MAX
+          fi
           nohup taskset -c 0,1 java -Xmx525m -jar backend/build/libs/*.jar > backend.log 2>&1 &
           for i in $(seq 1 180); do
             if grep -q '대량 데이터 생성 완료' backend.log; then grep '대량 데이터 생성 완료' backend.log | tail -1; exit 0; fi
@@ -68,11 +90,13 @@ jobs:
       - uses: grafana/setup-k6-action@v1
       - name: Run k6
         run: |
-          taskset -c 2,3 k6 run --quiet \
-            -e BASE_URL=http://127.0.0.1:8080 \
-            -e PEAK_VUS=${{ inputs.peak_vus || '100' }} \
-            -e USERS=${{ inputs.peak_vus || '100' }} \
-            docs/loadtest/user-journey.js
+          grep -E '오래 쓴 회원 생성|대량 데이터 생성 완료' backend.log || true
+          if [ "$SCENARIO" = capacity ]; then
+            taskset -c 2,3 k6 run --quiet -e BASE_URL=http://127.0.0.1:8080 -e STEPS="$STEPS" docs/loadtest/capacity.js
+          else
+            taskset -c 2,3 k6 run --quiet -e BASE_URL=http://127.0.0.1:8080 -e PEAK_VUS="$PEAK_VUS" -e USERS="$PEAK_VUS" \
+              docs/loadtest/user-journey.js
+          fi
 
       - name: Publish summary
         if: always()
