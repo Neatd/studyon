@@ -42,7 +42,6 @@ public class AdminController {
         return Map.of("admin", adminPolicy.isAdmin(memberId));
     }
 
-    @Operation(summary = "핵심 지표", description = "누적 수, 주간 활성(로그인), 최근 14일 가입·공부한 사람·집중 시간·자세 점수")
     @Operation(summary = "시스템 상태", description = "최근 minutes 분(60·360·1440)의 1분 단위 요청·오류·응답 시간·자원, 엔드포인트별 집계, 캐시·AI·로그인")
     @GetMapping("/system")
     public SystemMonitor.Snapshot system(@LoginMember Long memberId, @RequestParam(defaultValue = "60") int minutes) {
@@ -50,6 +49,7 @@ public class AdminController {
         return systemMonitor.snapshot(Math.max(10, Math.min(SystemMonitor.KEEP_MINUTES, minutes)));
     }
 
+    @Operation(summary = "핵심 지표", description = "누적 수, 주간 활성(로그인), 최근 14일 가입·공부한 사람·집중 시간·자세 점수")
     @GetMapping("/stats")
     public Stats stats(@LoginMember Long memberId) {
         adminPolicy.requireAdmin(memberId);
