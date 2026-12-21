@@ -115,8 +115,8 @@ public class ExamPrepService {
                 .map(Quiz::getId).collect(Collectors.toSet());
         boolean drilledToday = attemptRepository.findByMemberIdAndCreatedAtGreaterThanEqual(memberId, startOfDay).stream()
                 .anyMatch(a -> notebookQuizIds.contains(a.getQuizId()) && !mockQuizIds.contains(a.getQuizId()));
-        long dueCards = flashcardRepository.findByMemberIdAndNotebookIdAndDueAtLessThanEqualOrderByDueAtAsc(
-                memberId, notebook.getId(), LocalDateTime.now(clock)).size();
+        long dueCards = flashcardRepository.countByMemberIdAndNotebookIdAndDueAtLessThanEqual(
+                memberId, notebook.getId(), LocalDateTime.now(clock));
         long reviewedToday = reviewRepository.countByMemberIdAndReviewedAtGreaterThanEqual(memberId, startOfDay);
 
         List<ConceptIn> concepts = mastery.concepts().stream()

@@ -17,6 +17,8 @@ public interface FlashcardRepository extends JpaRepository<Flashcard, Long> {
     List<Flashcard> findByMemberIdAndNotebookIdAndDueAtLessThanEqualOrderByDueAtAsc(Long memberId, Long notebookId,
                                                                                   LocalDateTime now, Pageable pageable);
 
+    long countByMemberIdAndNotebookIdAndDueAtLessThanEqual(Long memberId, Long notebookId, LocalDateTime now);
+
     long countByMemberIdAndDueAtLessThanEqual(Long memberId, LocalDateTime now);
 
     long countByMemberId(Long memberId);
