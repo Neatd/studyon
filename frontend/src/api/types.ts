@@ -223,7 +223,7 @@ export interface RecommendedStudy {
 
 // ── 알림 / 접속 ───────────────────────────────────────
 
-export type NotificationType = 'STUDY_JOINED' | 'NEW_POST' | 'GOAL_ACHIEVED' | 'STREAK' | 'QUIZ_SHARED' | 'BADGE' | 'CHALLENGE' | 'WEEKLY_REPORT'
+export type NotificationType = 'STUDY_JOINED' | 'NEW_POST' | 'GOAL_ACHIEVED' | 'STREAK' | 'QUIZ_SHARED' | 'BADGE' | 'CHALLENGE' | 'WEEKLY_REPORT' | 'SYSTEM_ALERT'
 
 export interface AppNotification {
   id: number

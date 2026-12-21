@@ -1,0 +1,22 @@
+name: Backup verify
+
+# 매주 백업 복원 리허설: 서버에서 가장 최근 백업을 임시 MySQL 에 복원해 운영 DB 와 비교한다.
+# 실패하면 GitHub 이 저장소 주인에게 메일을 보낸다 (Actions 실패 알림).
+on:
+  schedule:
+    - cron: '47 19 * * 0' # 매주 월요일 04:47 KST (백업 cron 04:30 직후, 사용자가 가장 적은 시간)
+  workflow_dispatch:
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Restore latest backup into a temporary MySQL
+        uses: appleboy/ssh-action@v1.2.5
+        with:
+          host: ${{ secrets.SERVER_HOST }}
+          username: ${{ secrets.SERVER_USER }}
+          key: ${{ secrets.SERVER_SSH_KEY }}
+          command_timeout: 12m
+          script: bash /opt/studyon/verify-backup.sh

@@ -1,4 +1,6 @@
 spring:
+  lifecycle:
+    timeout-per-shutdown-phase: 20s # 처리 중인 요청을 기다리는 최대 시간 (docker stop_grace_period 30s 보다 짧게)
   application:
     name: studyon
   profiles:
@@ -44,6 +46,8 @@ spring:
 server:
   port: ${PORT:8080}
   forward-headers-strategy: framework
+  # 배포로 멈출 때 새 요청은 받지 않고, 처리 중인 요청은 끝까지 마친다 (앞단 Caddy 가 그동안 새 요청을 붙잡고 기다림)
+  shutdown: graceful
 
 management:
   health:

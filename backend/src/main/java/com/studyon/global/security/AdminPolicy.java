@@ -33,6 +33,11 @@ public class AdminPolicy {
         this.memberRepository = memberRepository;
     }
 
+    /** 운영자 이메일 (소문자). 장애 알림 받는 사람 */
+    public Set<String> emails() {
+        return adminEmails;
+    }
+
     public boolean isAdmin(Long memberId) {
         return !adminEmails.isEmpty() && memberRepository.findById(memberId)
                 .map(m -> m.getEmail() != null && adminEmails.contains(m.getEmail().toLowerCase(Locale.ROOT)))

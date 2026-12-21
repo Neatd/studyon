@@ -90,6 +90,18 @@ public class SystemMonitor {
         }
     }
 
+    /** 알림 규칙용: 최근 n 개 샘플 (시간순) */
+    public List<Sample> recent(int n) {
+        synchronized (samples) {
+            List<Sample> all = new ArrayList<>(samples);
+            return all.subList(Math.max(0, all.size() - n), all.size());
+        }
+    }
+
+    public int heapMaxMb() {
+        return (int) (sumGauge("jvm.memory.max", "area", "heap") / 1024 / 1024);
+    }
+
     /** minutes: 최근 몇 분 (60·360·1440). 그래프가 너무 촘촘하지 않게 최대 120개로 묶는다 */
     public Snapshot snapshot(int minutes) {
         List<Sample> recent;

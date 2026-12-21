@@ -26,6 +26,9 @@ public final class NotificationEvents {
                                    String goal, int days) {
     }
 
+    public record SystemAlert(Long memberId, String title, String body) {
+    }
+
     public record WeeklyReportReady(Long memberId, String title, String body) {
     }
 

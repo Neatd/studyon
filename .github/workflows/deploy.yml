@@ -66,7 +66,7 @@ jobs:
           host: ${{ secrets.SERVER_HOST }}
           username: ${{ secrets.SERVER_USER }}
           key: ${{ secrets.SERVER_SSH_KEY }}
-          source: "deploy/docker-compose.prod.yml,deploy/docker-compose.monitoring.yml,deploy/monitoring,deploy/Caddyfile,deploy/livekit.yaml,deploy/backup.sh"
+          source: "deploy/docker-compose.prod.yml,deploy/docker-compose.monitoring.yml,deploy/monitoring,deploy/Caddyfile,deploy/livekit.yaml,deploy/backup.sh,deploy/verify-backup.sh"
           target: /opt/studyon
           strip_components: 1
 
@@ -86,12 +86,20 @@ jobs:
             set_env FRONTEND_IMAGE "$FRONTEND_IMAGE"
             chmod +x backup.sh
             docker compose --env-file .env -f docker-compose.prod.yml pull backend frontend
-            docker compose --env-file .env -f docker-compose.prod.yml up -d
-            # Caddyfile 은 파일 하나를 마운트해서, 바뀌었으면 컨테이너를 다시 만들어야 새 설정이 보인다 (인증서는 볼륨에 남음)
+            # Caddyfile 은 파일 하나를 마운트해서, 바뀌었으면 컨테이너를 다시 만들어야 새 설정이 보인다 (인증서는 볼륨에 남음).
+            # 백엔드를 재시작하기 "전에" 적용해야 이번 배포부터 재시작 동안 요청을 붙잡아 둔다.
+            # 적용 전에 같은 Caddy 이미지로 문법·설정을 검사하고, 틀리면 이전 설정으로 계속 서비스하며 배포를 실패로 남긴다.
             if ! cmp -s Caddyfile .Caddyfile.applied; then
-              docker compose --env-file .env -f docker-compose.prod.yml up -d --force-recreate caddy
-              cp Caddyfile .Caddyfile.applied
+              if docker compose --env-file .env -f docker-compose.prod.yml run --rm --no-deps -T caddy \
+                   caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile; then
+                docker compose --env-file .env -f docker-compose.prod.yml up -d --force-recreate caddy
+                cp Caddyfile .Caddyfile.applied
+              else
+                echo "::error::Caddyfile 검사 실패 — 적용하지 않았어요 (이전 설정으로 계속 동작)"
+                exit 1
+              fi
             fi
+            docker compose --env-file .env -f docker-compose.prod.yml up -d
             docker image prune -f
             # 백엔드 헬스 체크가 UP 이 될 때까지 대기 (Flyway 마이그레이션 포함)
             for i in $(seq 1 36); do

@@ -8,5 +8,6 @@ public enum NotificationType {
     QUIZ_SHARED,    // 가입한 스터디에 문제집 공유
     BADGE,          // 새 배지
     CHALLENGE,      // 가입한 스터디에 새 챌린지
-    WEEKLY_REPORT   // 월요일 아침 지난주 학습 리포트
+    WEEKLY_REPORT,  // 월요일 아침 지난주 학습 리포트
+    SYSTEM_ALERT    // 운영자: 장애 알림
 }
