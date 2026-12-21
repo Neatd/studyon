@@ -57,6 +57,8 @@ jobs:
           java-version: 21
       - name: Submit Gradle dependency graph (→ Dependabot alerts)
         if: github.event_name != 'pull_request'
+        # 저장소 설정에서 Dependency graph 를 켜야 제출된다 (Settings → Code security). 꺼져 있어도 아래 npm audit 은 돌도록
+        continue-on-error: true
         uses: gradle/actions/dependency-submission@v4
         with:
           build-root-directory: backend
