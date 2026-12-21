@@ -31,6 +31,13 @@ class AdminSystemApiTest extends IntegrationTest {
     }
 
     @Test
+    void 지표_수집_주소는_토큰_없이_열린다_내부망_전용() throws Exception {
+        // 테스트에서는 Prometheus 내보내기가 꺼져 있을 수 있어(404) 상태 코드 대신 "인증 요구가 아님"만 확인
+        mockMvc.perform(get("/actuator/prometheus"))
+                .andExpect(result -> assertThat(result.getResponse().getStatus()).isNotIn(401, 403));
+    }
+
+    @Test
     void 운영자만_시스템_상태를_본다() throws Exception {
         String admin = bearerOf("admin@studyon.dev", "운영자");
         String member = bearerOf("sys-member@studyon.dev", "일반회원");

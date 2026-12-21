@@ -20,7 +20,7 @@
 | | AI 프롬프트 인젝션 | AI 는 **그 사람 자신의 자료**만 근거로 답함(남의 데이터에 접근할 도구 없음), 출력 JSON 은 형식·길이 검증 후 저장, 인용 번호는 실제 청크인지 확인 | QuizParserTest, NotebookApiTest |
 | **A04 안전하지 않은 설계** | 랭킹·XP 조작 | 학습 기록은 서버가 시간을 검증(미래·24시간 초과·세션보다 긴 집중 시간 거부), XP·리그는 서버 기록에서 계산 | StudyLogApiTest |
 | | 무차별 대입·도배 | 요청 제한: 로그인·가입 IP 당 분당 10회, API 300회 (`RateLimitFilter`), 신고 3건이면 자동 숨김 | AuthApiTest |
-| **A05 잘못된 설정** | 운영 엔드포인트 노출 | `/actuator` 는 Caddy 에서 404, 노출 항목도 health·prometheus 만 | 운영에서 `/actuator/prometheus` → 404 확인 |
+| **A05 잘못된 설정** | 운영 엔드포인트 노출 | `/actuator` 는 Caddy 에서 404, 노출 항목도 health·prometheus 만. prometheus 는 토큰 없이 열려 있지만 백엔드 포트가 docker 내부에만 있고(`expose`) Nginx 는 `/api` 만 넘김 | 운영에서 `/actuator/prometheus` → 404 확인 |
 | | 헤더·컨테이너 설정 | [응답 헤더](#2-응답-헤더), 백엔드 컨테이너는 비루트(uid 1001) | Trivy config, ZAP baseline |
 | **A06 취약한 구성 요소** | 알려진 취약점이 있는 라이브러리 | Dependabot(주간 업데이트 + 보안 경고), Gradle 의존성 그래프 제출, `npm audit --omit=dev` high 이상이면 CI 실패 | `security.yml` |
 | **A07 인증 실패** | 토큰 탈취·재사용 | Access 15분, Refresh 14일 + **회전**(쓰면 폐기·재발급), refresh 는 HttpOnly · SameSite=Lax · Path=/api/auth 쿠키(JS 로 못 읽음), 비밀번호 변경 시 모든 refresh 폐기 | AuthApiTest |
