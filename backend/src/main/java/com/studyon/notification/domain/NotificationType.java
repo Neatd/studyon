@@ -7,5 +7,6 @@ public enum NotificationType {
     STREAK,         // 연속 학습일 기록 (3, 7, 14, 30, 50, 100일)
     QUIZ_SHARED,    // 가입한 스터디에 문제집 공유
     BADGE,          // 새 배지
-    CHALLENGE       // 가입한 스터디에 새 챌린지
+    CHALLENGE,      // 가입한 스터디에 새 챌린지
+    WEEKLY_REPORT   // 월요일 아침 지난주 학습 리포트
 }

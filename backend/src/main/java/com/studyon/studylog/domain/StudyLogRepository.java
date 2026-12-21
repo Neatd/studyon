@@ -142,4 +142,8 @@ public interface StudyLogRepository extends JpaRepository<StudyLog, Long> {
             """)
     List<RankingTotal> sumFocusByMember(@Param("from") LocalDateTime from, @Param("to") LocalDateTime to,
                                         @Param("memberIds") Collection<Long> memberIds);
+
+    /** 주간 리포트: 기간 [from, to) 에 기록이 있는 회원 */
+    @Query("select distinct l.member.id from StudyLog l where l.startedAt >= :from and l.startedAt < :to")
+    List<Long> findActiveMemberIds(@Param("from") LocalDateTime from, @Param("to") LocalDateTime to);
 }

@@ -12,6 +12,7 @@ import com.studyon.notification.service.NotificationEvents.GoalAchieved;
 import com.studyon.notification.service.NotificationEvents.PostCreated;
 import com.studyon.notification.service.NotificationEvents.QuizShared;
 import com.studyon.notification.service.NotificationEvents.StudyJoined;
+import com.studyon.notification.service.NotificationEvents.WeeklyReportReady;
 import com.studyon.push.PushMessage;
 import com.studyon.push.PushService;
 import com.studyon.study.domain.StudyMemberRepository;
@@ -132,6 +133,11 @@ public class NotificationService {
                         e.creatorNickname() + "님이 시작했어요 — " + e.days() + "일 동안 " + e.goal(), "/studies/" + e.studyId() + "?tab=challenges", now))
                 .toList();
         store(notifications);
+    }
+
+    @EventListener
+    public void on(WeeklyReportReady e) {
+        save(e.memberId(), NotificationType.WEEKLY_REPORT, e.title(), e.body(), "/report");
     }
 
     @EventListener

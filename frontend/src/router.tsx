@@ -21,6 +21,7 @@ const QuizPage = lazy(() => import('./pages/QuizPage'))
 const ReviewPage = lazy(() => import('./pages/ReviewPage'))
 const PlannerPage = lazy(() => import('./pages/PlannerPage'))
 const GamePage = lazy(() => import('./pages/GamePage'))
+const ReportPage = lazy(() => import('./pages/ReportPage'))
 const InvitePage = lazy(() => import('./pages/InvitePage'))
 const ForgotPasswordPage = lazy(() => import('./pages/PasswordResetPages').then((m) => ({ default: m.ForgotPasswordPage })))
 const ResetPasswordPage = lazy(() => import('./pages/PasswordResetPages').then((m) => ({ default: m.ResetPasswordPage })))
@@ -86,6 +87,7 @@ export const router = createBrowserRouter([
           { path: '/review', element: <ReviewPage /> },
           { path: '/planner', element: <PlannerPage /> },
           { path: '/game', element: <GamePage /> },
+          { path: '/report', element: <ReportPage /> },
         ],
       },
       { path: '*', element: <NotFoundPage /> },

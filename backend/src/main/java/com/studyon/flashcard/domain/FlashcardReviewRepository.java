@@ -41,4 +41,7 @@ public interface FlashcardReviewRepository extends JpaRepository<FlashcardReview
             """)
     List<MemberCount> countByMember(@Param("from") LocalDateTime from, @Param("to") LocalDateTime to,
                                     @Param("memberIds") Collection<Long> memberIds);
+
+    /** 학습 분석: 기간 이후 내 복습 */
+    List<FlashcardReview> findByMemberIdAndReviewedAtGreaterThanEqual(Long memberId, LocalDateTime from);
 }

@@ -17,6 +17,7 @@ const NAV = [
   { to: '/notebooks', label: 'AI 노트북', end: false },
   { to: '/ranking', label: '랭킹', end: false },
   { to: '/game', label: '리그', end: false },
+  { to: '/report', label: '분석', end: false },
 ]
 
 export function Layout() {

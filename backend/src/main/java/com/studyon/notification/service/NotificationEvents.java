@@ -26,6 +26,9 @@ public final class NotificationEvents {
                                    String goal, int days) {
     }
 
+    public record WeeklyReportReady(Long memberId, String title, String body) {
+    }
+
     public record GoalAchieved(Long memberId, int goalMinutes, int streakDays) {
     }
 }

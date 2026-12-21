@@ -47,4 +47,7 @@ public interface QuizAttemptRepository extends JpaRepository<QuizAttempt, Long> 
             """)
     List<MemberCount> countByMember(@Param("from") LocalDateTime from, @Param("to") LocalDateTime to,
                                     @Param("memberIds") Collection<Long> memberIds);
+
+    /** 학습 분석: 기간 이후 내 풀이 */
+    List<QuizAttempt> findByMemberIdAndCreatedAtGreaterThanEqual(Long memberId, LocalDateTime from);
 }

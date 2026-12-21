@@ -223,7 +223,7 @@ export interface RecommendedStudy {
 
 // ── 알림 / 접속 ───────────────────────────────────────
 
-export type NotificationType = 'STUDY_JOINED' | 'NEW_POST' | 'GOAL_ACHIEVED' | 'STREAK' | 'QUIZ_SHARED' | 'BADGE' | 'CHALLENGE'
+export type NotificationType = 'STUDY_JOINED' | 'NEW_POST' | 'GOAL_ACHIEVED' | 'STREAK' | 'QUIZ_SHARED' | 'BADGE' | 'CHALLENGE' | 'WEEKLY_REPORT'
 
 export interface AppNotification {
   id: number
@@ -678,4 +678,91 @@ export interface StudyChallenge {
   participants: number
   mine: ChallengeProgress | null
   members: ChallengeProgress[]
+}
+
+// ── 학습 분석 리포트 ──
+
+export interface HourStat {
+  hour: number
+  focusMinutes: number
+  focusRate: number | null
+  postureScore: number | null
+}
+
+export interface DayStat {
+  weekday: number
+  label: string
+  focusMinutes: number
+  studyDays: number
+  days: number
+}
+
+export interface LengthStat {
+  label: string
+  sessions: number
+  focusRate: number | null
+  postureScore: number | null
+}
+
+export interface SubjectTrend {
+  subjectId: number | null
+  name: string
+  color: string | null
+  minutes: number
+  previousMinutes: number
+  sharePercent: number
+}
+
+export interface WeekStat {
+  start: string
+  focusMinutes: number
+  studyDays: number
+  postureScore: number | null
+  quizPercent: number | null
+  quizzes: number
+  recallPercent: number | null
+  reviews: number
+  current: boolean
+}
+
+export interface WeeklyReport {
+  start: string
+  end: string
+  focusMinutes: number
+  previousFocusMinutes: number
+  changePercent: number | null
+  studyDays: number
+  goalDays: number
+  sessions: number
+  averageSessionMinutes: number
+  dailyMinutes: number[]
+  bestDay: string | null
+  postureScore: number | null
+  previousPostureScore: number | null
+  quizPercent: number | null
+  reviews: number
+  topSubject: string | null
+}
+
+export interface Insight {
+  tone: 'good' | 'warn' | 'info'
+  emoji: string
+  title: string
+  detail: string
+}
+
+export interface LearningReport {
+  from: string
+  to: string
+  totalMinutes: number
+  sessions: number
+  hours: HourStat[]
+  weekdays: DayStat[]
+  heatmap: { minutes: number[][]; max: number }
+  lengths: LengthStat[]
+  subjects: SubjectTrend[]
+  issues: { code: string; label: string; count: number }[]
+  weeks: WeekStat[]
+  weekly: WeeklyReport
+  insights: Insight[]
 }

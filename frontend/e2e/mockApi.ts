@@ -404,6 +404,46 @@ export async function mockApi(page: Page, options: { termsAgreed?: boolean; admi
         newlyEarned: options.newBadge && gameViews === 1 ? ['FIRST_FOCUS'] : [],
       })
     }
+    if (path === '/analytics/me') {
+      const hours = Array.from({ length: 24 }, (_, h) => ({
+        hour: h,
+        focusMinutes: h === 21 ? 620 : h === 22 ? 410 : h === 9 ? 180 : 0,
+        focusRate: h === 21 ? 81 : h === 9 ? 95 : null,
+        postureScore: h === 21 ? 70 : h === 9 ? 86 : null,
+      }))
+      const heat = Array.from({ length: 7 }, (_, d) => Array.from({ length: 24 }, (_, h) => (h === 21 || h === 22 ? (d < 5 ? 45 : 10) : h === 9 && d % 2 === 0 ? 30 : 0)))
+      return json(route, 200, {
+        from: '2026-11-24', to: '2026-12-21', totalMinutes: 1210, sessions: 33, hours,
+        weekdays: ['월', '화', '수', '목', '금', '토', '일'].map((label, i) => ({ weekday: i, label, focusMinutes: i < 5 ? 210 : 80, studyDays: i < 5 ? 4 : 1, days: 4 })),
+        heatmap: { minutes: heat, max: 45 },
+        lengths: [
+          { label: '15분 미만', sessions: 0, focusRate: null, postureScore: null },
+          { label: '15~30분', sessions: 2, focusRate: 93, postureScore: 88 },
+          { label: '30~60분', sessions: 10, focusRate: 95, postureScore: 85 },
+          { label: '60~90분', sessions: 8, focusRate: 84, postureScore: 74 },
+          { label: '90분 이상', sessions: 13, focusRate: 80, postureScore: 70 },
+        ],
+        subjects: [
+          { subjectId: 1, name: '자료구조', color: '#6366f1', minutes: 900, previousMinutes: 300, sharePercent: 74 },
+          { subjectId: 2, name: '영어', color: '#10b981', minutes: 60, previousMinutes: 500, sharePercent: 5 },
+        ],
+        issues: [{ code: 'FORWARD_HEAD', label: '머리 앞으로 내밂', count: 66 }],
+        weeks: ['2026-11-23', '2026-11-30', '2026-12-07', '2026-12-14', '2026-12-21'].map((start, i) => ({
+          start, focusMinutes: [300, 340, 420, 380, 60][i], studyDays: [4, 5, 6, 5, 1][i], postureScore: [72, 73, 75, 78, 80][i],
+          quizPercent: i === 3 ? 90 : null, quizzes: i === 3 ? 1 : 0, recallPercent: i === 2 ? 50 : null, reviews: i === 2 ? 2 : 0, current: i === 4,
+        })),
+        weekly: {
+          start: '2026-12-14', end: '2026-12-20', focusMinutes: 380, previousFocusMinutes: 420, changePercent: -10, studyDays: 5, goalDays: 3,
+          sessions: 8, averageSessionMinutes: 47, dailyMinutes: [60, 80, 40, 90, 110, 0, 0], bestDay: '금', postureScore: 78,
+          previousPostureScore: 75, quizPercent: 90, reviews: 0, topSubject: '자료구조',
+        },
+        insights: [
+          { tone: 'info', emoji: '⏰', title: '주로 21~23시에 공부해요', detail: '최근 4주 공부 시간의 85%가 이 두 시간에 몰려 있어요.' },
+          { tone: 'good', emoji: '🎯', title: '9시대 집중률이 95%로 가장 높아요', detail: '평균 88%보다 높아요.' },
+          { tone: 'warn', emoji: '🪑', title: '60분이 넘으면 자세 점수가 13점 떨어져요', detail: '50분마다 일어나 스트레칭해 보세요.' },
+        ],
+      })
+    }
     if (path === '/game/league') {
       const study = url.searchParams.get('studyId')
       const top = study

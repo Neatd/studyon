@@ -14,6 +14,7 @@ import type {
   GameProfile,
   GoalStatus,
   League,
+  LearningReport,
   Member,
   NotebookChatMessage,
   NotebookDetail,
@@ -94,6 +95,7 @@ export const keys = {
   exams: ['exams'] as const,
   ranking: (type: 'members' | 'studies', period: RankingPeriod) => ['rankings', type, period] as const,
   game: ['game', 'me'] as const,
+  analytics: ['analytics', 'me'] as const,
   league: (studyId?: number) => ['game', 'league', studyId ?? 'global'] as const,
   challenges: (studyId: number) => ['studies', studyId, 'challenges'] as const,
 }
@@ -373,3 +375,8 @@ export const challengesQuery = (studyId: number) =>
     queryKey: keys.challenges(studyId),
     queryFn: async () => (await api.get<StudyChallenge[]>(`/studies/${studyId}/challenges`)).data,
   })
+
+export const analyticsQuery = queryOptions({
+  queryKey: keys.analytics,
+  queryFn: async () => (await api.get<LearningReport>('/analytics/me')).data,
+})

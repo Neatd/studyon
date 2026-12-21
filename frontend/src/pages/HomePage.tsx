@@ -179,7 +179,12 @@ function WeeklyChart({ daily }: { daily: StudyLogSummary['daily'] }) {
   const max = Math.max(3600, ...daily.map((d) => d.focusSeconds))
   return (
     <Card>
-      <p className="text-sm font-semibold text-slate-700">최근 7일 집중 시간</p>
+      <div className="flex items-center justify-between">
+        <p className="text-sm font-semibold text-slate-700">최근 7일 집중 시간</p>
+        <Link to="/report" className="text-xs font-semibold text-brand-600 hover:text-brand-700">
+          학습 분석 →
+        </Link>
+      </div>
       <div className="mt-4 flex h-36 items-end gap-3">
         {daily.map((d) => (
           <div key={d.date} className="flex flex-1 flex-col items-center gap-2">
