@@ -16,6 +16,7 @@ const NAV = [
   { to: '/planner', label: '플래너', end: false },
   { to: '/notebooks', label: 'AI 노트북', end: false },
   { to: '/ranking', label: '랭킹', end: false },
+  { to: '/game', label: '리그', end: false },
 ]
 
 export function Layout() {

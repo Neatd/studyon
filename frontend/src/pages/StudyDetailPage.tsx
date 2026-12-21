@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { clsx } from 'clsx'
 import { useState } from 'react'
-import { Link, useNavigate, useParams } from 'react-router'
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
 import { toast } from 'sonner'
 import { getErrorMessage } from '@/api/client'
 import { useDeleteStudy, useInviteCode, useJoinStudy, useLeaveStudy } from '@/api/mutations'
@@ -9,6 +9,7 @@ import { studyMembersQuery, studyPostsQuery, studyQuery } from '@/api/queries'
 import type { StudyDetail } from '@/api/types'
 import { Pagination } from '@/components/Pagination'
 import { StudyBoardPanel } from '@/features/board/StudyBoardPanel'
+import { ChallengePanel } from '@/features/game/ChallengePanel'
 import { ReportButton } from '@/features/report/ReportButton'
 import { StudyQuizPanel } from '@/features/studyquiz/StudyQuizPanel'
 import { Badge, Button, Card, EmptyState, LinkButton, PageLoader } from '@/components/ui'
@@ -115,11 +116,19 @@ function StudyHeader({ study }: { study: StudyDetail }) {
 }
 
 function StudyTabs({ study }: { study: StudyDetail }) {
-  const [tab, setTab] = useState<'board' | 'quizzes' | 'posts' | 'members'>(study.myRole ? 'board' : 'members')
+  type Tab = 'board' | 'quizzes' | 'challenges' | 'posts' | 'members'
+  // 알림 링크(?tab=challenges)로 들어오면 그 탭부터
+  const [params] = useSearchParams()
+  const requested = params.get('tab') as Tab | null
+  const memberOnly: Tab[] = ['board', 'quizzes', 'challenges']
+  const [tab, setTab] = useState<Tab>(
+    requested && (study.myRole || !memberOnly.includes(requested)) ? requested : study.myRole ? 'board' : 'members',
+  )
   const tabs = study.myRole
     ? ([
         ['board', '진행 현황'],
         ['quizzes', '함께 푸는 문제집'],
+        ['challenges', '챌린지'],
         ['posts', '게시판'],
         ['members', `멤버 ${study.memberCount}`],
       ] as const)
@@ -129,13 +138,13 @@ function StudyTabs({ study }: { study: StudyDetail }) {
       ] as const)
   return (
     <div>
-      <div className="mb-4 flex gap-1 border-b border-slate-200">
+      <div className="mb-4 flex gap-1 overflow-x-auto shadow-[inset_0_-1px_0_var(--color-slate-200)]">
         {tabs.map(([key, label]) => (
           <button
             key={key}
             onClick={() => setTab(key)}
             className={clsx(
-              '-mb-px border-b-2 px-4 py-2.5 text-sm font-semibold transition-colors',
+              'shrink-0 border-b-2 px-4 py-2.5 text-sm font-semibold whitespace-nowrap transition-colors',
               tab === key ? 'border-brand-600 text-brand-700' : 'border-transparent text-slate-500 hover:text-slate-700',
             )}
           >
@@ -145,6 +154,7 @@ function StudyTabs({ study }: { study: StudyDetail }) {
       </div>
       {tab === 'board' && <StudyBoardPanel study={study} />}
       {tab === 'quizzes' && <StudyQuizPanel study={study} />}
+      {tab === 'challenges' && <ChallengePanel study={study} />}
       {tab === 'posts' && <PostList study={study} />}
       {tab === 'members' && <MemberList studyId={study.id} />}
     </div>

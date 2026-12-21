@@ -124,4 +124,22 @@ public interface StudyLogRepository extends JpaRepository<StudyLog, Long> {
             group by cast(l.startedAt as LocalDate)
             """)
     List<DailyLearningRow> dailyLearning(@Param("from") LocalDateTime from);
+
+    /** 게임(XP): 기간 [from, to) 회원별 집중 시간 합계. memberIds 가 비면 쓰지 않는다 */
+    @Query("""
+            select new com.studyon.studylog.domain.RankingTotal(l.member.id, sum(l.focusSeconds))
+            from StudyLog l
+            where l.startedAt >= :from and l.startedAt < :to
+            group by l.member.id
+            """)
+    List<RankingTotal> sumFocusByMember(@Param("from") LocalDateTime from, @Param("to") LocalDateTime to);
+
+    @Query("""
+            select new com.studyon.studylog.domain.RankingTotal(l.member.id, sum(l.focusSeconds))
+            from StudyLog l
+            where l.startedAt >= :from and l.startedAt < :to and l.member.id in :memberIds
+            group by l.member.id
+            """)
+    List<RankingTotal> sumFocusByMember(@Param("from") LocalDateTime from, @Param("to") LocalDateTime to,
+                                        @Param("memberIds") Collection<Long> memberIds);
 }

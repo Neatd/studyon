@@ -4,6 +4,7 @@ import { api } from './client'
 import { keys } from './queries'
 import type {
   AttemptResult,
+  ChallengeMetric,
   CategoryCode,
   ChunkView,
   CoachReport,
@@ -21,6 +22,7 @@ import type {
   ReportTargetType,
   ReviewGrade,
   SharedQuiz,
+  StudyChallenge,
   StudyDetail,
   StudyGuide,
   StudyLog,
@@ -538,5 +540,24 @@ export function useReviewCard() {
         // 오답 카드 복습은 개념 숙련도에도 반영된다
         queryClient.invalidateQueries({ predicate: (q) => q.queryKey[0] === 'notebooks' && q.queryKey[2] === 'mastery' }),
       ]),
+  })
+}
+
+export function useCreateChallenge(studyId: number) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async (body: { title: string; metric: ChallengeMetric; target: number; days: number }) =>
+      (await api.post<StudyChallenge>(`/studies/${studyId}/challenges`, body)).data,
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: keys.challenges(studyId) }),
+  })
+}
+
+export function useDeleteChallenge(studyId: number) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async (challengeId: number) => {
+      await api.delete(`/studies/${studyId}/challenges/${challengeId}`)
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: keys.challenges(studyId) }),
   })
 }

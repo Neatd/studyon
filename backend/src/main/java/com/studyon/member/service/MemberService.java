@@ -7,6 +7,8 @@ import com.studyon.coach.domain.CoachReportRepository;
 import com.studyon.flashcard.service.FlashcardService;
 import com.studyon.global.error.BusinessException;
 import com.studyon.global.error.ErrorCode;
+import com.studyon.game.MemberBadgeRepository;
+import com.studyon.game.StudyChallengeRepository;
 import com.studyon.member.domain.Member;
 import com.studyon.member.domain.MemberRepository;
 import com.studyon.member.domain.Terms;
@@ -64,6 +66,8 @@ public class MemberService {
     private final StudyPlanRepository studyPlanRepository;
     private final PushSubscriptionRepository pushSubscriptionRepository;
     private final AiUsageRepository aiUsageRepository;
+    private final MemberBadgeRepository memberBadgeRepository;
+    private final StudyChallengeRepository studyChallengeRepository;
 
     public MemberResponse me(Long memberId) {
         return MemberResponse.from(getMember(memberId));
@@ -123,6 +127,8 @@ public class MemberService {
         flashcardService.deleteAllOf(memberId);
         quizService.deleteAttemptsOf(memberId);     // 공유받은 문제집에 남긴 풀이
         aiUsageRepository.deleteAllByMemberId(memberId);
+        memberBadgeRepository.deleteAllByMemberId(memberId);
+        studyChallengeRepository.deleteAllByCreatorId(memberId);
         reportRepository.deleteAllByReporterId(memberId);
         coachReportRepository.deleteAllByMemberId(memberId);
         studyLogRepository.deletePostureIssuesByMemberId(memberId);
@@ -135,6 +141,7 @@ public class MemberService {
         for (Long studyId : ledStudyIds) {
             postRepository.deleteAllByStudyId(studyId);
             studyQuizRepository.deleteAllByStudyId(studyId);
+            studyChallengeRepository.deleteAllByStudyId(studyId);
             studyLogRepository.detachStudy(studyId);
             studyMemberRepository.deleteAllByStudyId(studyId);
             studyRepository.deleteById(studyId);

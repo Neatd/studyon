@@ -19,6 +19,13 @@ public final class NotificationEvents {
                              Long sharerId, String sharerNickname) {
     }
 
+    public record BadgeEarned(Long memberId, String emoji, String name, String description) {
+    }
+
+    public record ChallengeStarted(Long studyId, String studyName, Long creatorId, String creatorNickname, String title,
+                                   String goal, int days) {
+    }
+
     public record GoalAchieved(Long memberId, int goalMinutes, int streakDays) {
     }
 }

@@ -30,7 +30,7 @@ spring:
       mail.smtp.writetimeout: 5000
   cache:
     type: caffeine
-    cache-names: rankings
+    cache-names: rankings,league
     caffeine:
       spec: maximumSize=500,expireAfterWrite=60s   # 랭킹은 1분 늦게 반영돼도 괜찮다
   servlet:

@@ -13,6 +13,8 @@ const ICONS: Record<AppNotification['type'], string> = {
   GOAL_ACHIEVED: '🎯',
   STREAK: '🔥',
   QUIZ_SHARED: '📝',
+  BADGE: '🏅',
+  CHALLENGE: '🏁',
 }
 
 /** 헤더 알림 종: 안 읽은 개수 배지 + 펼치면 최근 알림 20개 */

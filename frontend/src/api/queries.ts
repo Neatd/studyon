@@ -11,7 +11,9 @@ import type {
   FeedItem,
   Flashcard,
   FlashcardStats,
+  GameProfile,
   GoalStatus,
+  League,
   Member,
   NotebookChatMessage,
   NotebookDetail,
@@ -30,6 +32,7 @@ import type {
   ReportStatus,
   SharedQuiz,
   StudyBoard,
+  StudyChallenge,
   StudyDetail,
   StudyGuide,
   StudyLog,
@@ -90,6 +93,9 @@ export const keys = {
   subjectStats: (days: number) => ['subjects', 'stats', days] as const,
   exams: ['exams'] as const,
   ranking: (type: 'members' | 'studies', period: RankingPeriod) => ['rankings', type, period] as const,
+  game: ['game', 'me'] as const,
+  league: (studyId?: number) => ['game', 'league', studyId ?? 'global'] as const,
+  challenges: (studyId: number) => ['studies', studyId, 'challenges'] as const,
 }
 
 export const categoriesQuery = queryOptions({
@@ -350,3 +356,20 @@ export const cardStatsQuery = queryOptions({
   queryKey: keys.cardStats,
   queryFn: async () => (await api.get<FlashcardStats>('/flashcards/stats')).data,
 })
+
+export const gameProfileQuery = queryOptions({
+  queryKey: keys.game,
+  queryFn: async () => (await api.get<GameProfile>('/game/me')).data,
+})
+
+export const leagueQuery = (studyId?: number) =>
+  queryOptions({
+    queryKey: keys.league(studyId),
+    queryFn: async () => (await api.get<League>('/game/league', { params: studyId ? { studyId } : {} })).data,
+  })
+
+export const challengesQuery = (studyId: number) =>
+  queryOptions({
+    queryKey: keys.challenges(studyId),
+    queryFn: async () => (await api.get<StudyChallenge[]>(`/studies/${studyId}/challenges`)).data,
+  })

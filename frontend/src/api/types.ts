@@ -223,7 +223,7 @@ export interface RecommendedStudy {
 
 // ── 알림 / 접속 ───────────────────────────────────────
 
-export type NotificationType = 'STUDY_JOINED' | 'NEW_POST' | 'GOAL_ACHIEVED' | 'STREAK' | 'QUIZ_SHARED'
+export type NotificationType = 'STUDY_JOINED' | 'NEW_POST' | 'GOAL_ACHIEVED' | 'STREAK' | 'QUIZ_SHARED' | 'BADGE' | 'CHALLENGE'
 
 export interface AppNotification {
   id: number
@@ -588,4 +588,94 @@ export interface FlashcardStats {
   reviewedToday: number
   accuracyToday: number
   totalCards: number
+}
+
+// ── 게임 요소: 레벨·배지·주간 리그·스터디 챌린지 ──
+
+export interface GameLevel {
+  level: number
+  title: string
+  totalXp: number
+  levelStartXp: number
+  nextLevelXp: number
+}
+
+export interface GameBadge {
+  code: string
+  emoji: string
+  name: string
+  description: string
+  earned: boolean
+  progress: number
+  target: number
+  earnedAt: string | null
+}
+
+export interface WeekSummary {
+  start: string
+  end: string
+  xp: number
+  focusMinutes: number
+  quizzes: number
+  cards: number
+  studyDays: number
+  globalRank: number | null
+  players: number
+}
+
+export interface GameProfile {
+  nickname: string
+  level: GameLevel
+  levelProgressPercent: number
+  week: WeekSummary
+  longestStreak: number
+  badges: GameBadge[]
+  newlyEarned: string[]
+}
+
+export interface LeagueEntry {
+  rank: number
+  memberId: number
+  nickname: string
+  xp: number
+  me: boolean
+}
+
+export interface League {
+  start: string
+  end: string
+  scope: 'GLOBAL' | 'STUDY'
+  players: number
+  top: LeagueEntry[]
+  me: LeagueEntry | null
+}
+
+export type ChallengeMetric = 'FOCUS_MINUTES' | 'QUIZZES' | 'CARDS' | 'XP'
+
+export interface ChallengeProgress {
+  memberId: number
+  nickname: string
+  value: number
+  percent: number
+  done: boolean
+  me: boolean
+}
+
+export interface StudyChallenge {
+  id: number
+  title: string
+  metric: ChallengeMetric
+  metricLabel: string
+  unit: string
+  target: number
+  startDate: string
+  endDate: string
+  status: 'UPCOMING' | 'ACTIVE' | 'ENDED'
+  daysLeft: number
+  creatorId: number
+  canDelete: boolean
+  completed: number
+  participants: number
+  mine: ChallengeProgress | null
+  members: ChallengeProgress[]
 }

@@ -77,6 +77,11 @@ public enum ErrorCode {
     QUIZ_ALREADY_SHARED(HttpStatus.CONFLICT, "이미 이 스터디에 공유한 문제집이에요."),
     NOT_QUIZ_SHARER(HttpStatus.FORBIDDEN, "공유한 사람이나 스터디장만 공유를 해제할 수 있어요."),
 
+    // 게임·챌린지
+    CHALLENGE_NOT_FOUND(HttpStatus.NOT_FOUND, "챌린지를 찾을 수 없어요."),
+    TOO_MANY_CHALLENGES(HttpStatus.CONFLICT, "진행 중인 챌린지는 스터디당 3개까지예요."),
+    NOT_CHALLENGE_OWNER(HttpStatus.FORBIDDEN, "만든 사람이나 스터디장만 챌린지를 지울 수 있어요."),
+
     // AI 코치
     COACH_DAILY_LIMIT(HttpStatus.TOO_MANY_REQUESTS, "오늘은 리포트를 더 만들 수 없어요. 내일 다시 시도해주세요."),
     COACH_NOT_ENOUGH_DATA(HttpStatus.BAD_REQUEST, "최근 7일 학습 기록이 있어야 리포트를 만들 수 있어요.");

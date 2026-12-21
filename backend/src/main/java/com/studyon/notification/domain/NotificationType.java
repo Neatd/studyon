@@ -5,5 +5,7 @@ public enum NotificationType {
     NEW_POST,       // 가입한 스터디에 새 글
     GOAL_ACHIEVED,  // 오늘 목표 달성
     STREAK,         // 연속 학습일 기록 (3, 7, 14, 30, 50, 100일)
-    QUIZ_SHARED     // 가입한 스터디에 문제집 공유
+    QUIZ_SHARED,    // 가입한 스터디에 문제집 공유
+    BADGE,          // 새 배지
+    CHALLENGE       // 가입한 스터디에 새 챌린지
 }

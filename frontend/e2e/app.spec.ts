@@ -358,3 +358,37 @@ test('AI 튜터: 튜터 모드로 묻고, 숙련도에서 약점 문제집을 �
   await analysis.getByRole('button', { name: 'X', exact: true }).click()
   await expect(analysis).toContainText('맞았어요!')
 })
+
+test('레벨·배지·주간 리그를 보고, 이번 주 카드를 저장하고, 스터디 챌린지를 연다', async ({ page }) => {
+  await mockApi(page, { newBadge: true })
+  await loginAs(page)
+  // 대시보드: 레벨 카드 + 새 배지 축하
+  await expect(page.getByText('🌱 새 배지: 첫 집중')).toBeVisible()
+  await expect(page.getByText('다음 레벨까지 260 XP')).toBeVisible()
+  await page.getByRole('link', { name: '배지·리그 보기 →' }).click()
+
+  await expect(page).toHaveURL(/\/game$/)
+  await expect(page.getByText('Lv.4까지 260 XP')).toBeVisible()
+  await expect(page.getByRole('listitem', { name: '첫 집중 획득' })).toBeVisible()
+  await expect(page.getByRole('listitem', { name: '7일 연속 미획득' })).toContainText('5/7')
+  // 전체 리그에서 30위 밖이면 아래에 내 순위
+  await expect(page.getByText('상위권1')).toBeVisible()
+  await expect(page.getByRole('listitem').filter({ hasText: '테스터' })).toContainText('125 XP')
+
+  const download = page.waitForEvent('download')
+  await page.getByRole('button', { name: '📸 이번 주 카드 공유' }).click()
+  expect((await download).suggestedFilename()).toBe('studyon-2026-12-21.png')
+  await expect(page.getByText('이번 주 카드를 저장했어요.')).toBeVisible()
+
+  // 스터디 챌린지
+  await page.goto('/studies/7')
+  await page.getByRole('button', { name: '스터디 가입하기' }).click()
+  await page.getByRole('button', { name: '챌린지', exact: true }).click()
+  await expect(page.getByText('진행 중인 챌린지가 없어요')).toBeVisible()
+  await page.getByRole('button', { name: '🏁 챌린지 열기' }).click()
+  await page.getByLabel('챌린지 이름').fill('이번 주 각자 5시간')
+  await page.getByRole('button', { name: '시작하기' }).click()
+  await expect(page.getByText('🔥 이번 주 각자 5시간')).toBeVisible()
+  await expect(page.getByText('내 진행 31%')).toBeVisible()
+  await expect(page.getByText('✅ 열공러')).toBeVisible()
+})

@@ -1,7 +1,7 @@
 import type { Page, Route } from '@playwright/test'
 
 /** 테스트용 가짜 백엔드. 로그인 전에는 refresh 가 401 이고, 로그인하면 토큰을 준다. */
-export async function mockApi(page: Page, options: { termsAgreed?: boolean; admin?: boolean } = {}) {
+export async function mockApi(page: Page, options: { termsAgreed?: boolean; admin?: boolean; newBadge?: boolean } = {}) {
   let loggedIn = false
   let joined = false
   const nb = {
@@ -38,6 +38,12 @@ export async function mockApi(page: Page, options: { termsAgreed?: boolean; admi
     { id: 2, type: 'NEW_POST', title: '[매일 알고리즘] 새 글: 오늘 범위', body: '김코딩님이 글을 올렸어요.', link: '/studies/7', read: false, createdAt: '2026-12-10T21:00:00' },
     { id: 1, type: 'GOAL_ACHIEVED', title: '오늘 목표 60분 달성! 🎉', body: null, link: '/', read: false, createdAt: '2026-12-10T20:00:00' },
   ]
+  // 게임: 첫 조회에서 새 배지 하나, 챌린지는 만든 만큼
+  let gameViews = 0
+  const challenges: unknown[] = []
+  const badge = (code: string, emoji: string, name: string, earned: boolean, progress: number, target: number) => ({
+    code, emoji, name, description: `${name} 설명`, earned, progress, target, earnedAt: earned ? '2026-12-21T09:00:00' : null,
+  })
   const exams: { id: number; title: string; examDate: string; subjectId: null; dDay: number }[] = []
   const member = {
     id: 1,
@@ -382,6 +388,46 @@ export async function mockApi(page: Page, options: { termsAgreed?: boolean; admi
       notifications.filter((n) => n.id === Number(readMatch[1])).forEach((n) => (n.read = true))
       return route.fulfill({ status: 204 })
     }
+    if (path === '/game/me') {
+      gameViews++
+      return json(route, 200, {
+        nickname: '테스터',
+        level: { level: 3, title: '새싹', totalXp: 340, levelStartXp: 300, nextLevelXp: 600 },
+        levelProgressPercent: 13,
+        week: { start: '2026-12-21', end: '2026-12-27', xp: 125, focusMinutes: 95, quizzes: 3, cards: 15, studyDays: 2, globalRank: 4, players: 37 },
+        longestStreak: 5,
+        badges: [
+          badge('FIRST_FOCUS', '🌱', '첫 집중', true, 1, 1),
+          badge('STREAK_7', '🔥', '7일 연속', false, 5, 7),
+          badge('QUIZ_10', '📝', '문제집 10회', false, 3, 10),
+        ],
+        newlyEarned: options.newBadge && gameViews === 1 ? ['FIRST_FOCUS'] : [],
+      })
+    }
+    if (path === '/game/league') {
+      const study = url.searchParams.get('studyId')
+      const top = study
+        ? [{ rank: 1, memberId: 3, nickname: '열공러', xp: 410, me: false }, { rank: 2, memberId: 1, nickname: '테스터', xp: 125, me: true }]
+        : [1, 2, 3].map((r) => ({ rank: r, memberId: 10 + r, nickname: `상위권${r}`, xp: 500 - r * 50, me: false }))
+      const me = { rank: study ? 2 : 4, memberId: 1, nickname: '테스터', xp: 125, me: true }
+      return json(route, 200, { start: '2026-12-21', end: '2026-12-27', scope: study ? 'STUDY' : 'GLOBAL', players: study ? 2 : 37, top, me })
+    }
+    if (path === '/studies/7/challenges' && method === 'POST') {
+      const body = route.request().postDataJSON() as { title: string; metric: string; target: number; days: number }
+      const c = {
+        id: 90 + challenges.length, title: body.title, metric: body.metric, metricLabel: '집중', unit: '분', target: body.target,
+        startDate: '2026-12-21', endDate: '2026-12-27', status: 'ACTIVE', daysLeft: body.days, creatorId: 1, canDelete: true,
+        completed: 1, participants: 2,
+        mine: { memberId: 1, nickname: '테스터', value: 95, percent: 31, done: false, me: true },
+        members: [
+          { memberId: 3, nickname: '열공러', value: 320, percent: 100, done: true, me: false },
+          { memberId: 1, nickname: '테스터', value: 95, percent: 31, done: false, me: true },
+        ],
+      }
+      challenges.push(c)
+      return json(route, 201, c)
+    }
+    if (path === '/studies/7/challenges') return json(route, 200, challenges)
     if (path === '/coach/reports/latest') return route.fulfill({ status: 204, body: '' })
     if (path.startsWith('/studies/') || path.startsWith('/posts/')) return json(route, 200, emptyPage)
     return json(route, 404, { status: 404 })

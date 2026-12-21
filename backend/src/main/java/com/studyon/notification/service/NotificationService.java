@@ -6,6 +6,8 @@ import com.studyon.global.error.ErrorCode;
 import com.studyon.notification.domain.Notification;
 import com.studyon.notification.domain.NotificationRepository;
 import com.studyon.notification.domain.NotificationType;
+import com.studyon.notification.service.NotificationEvents.BadgeEarned;
+import com.studyon.notification.service.NotificationEvents.ChallengeStarted;
 import com.studyon.notification.service.NotificationEvents.GoalAchieved;
 import com.studyon.notification.service.NotificationEvents.PostCreated;
 import com.studyon.notification.service.NotificationEvents.QuizShared;
@@ -110,6 +112,24 @@ public class NotificationService {
                         "[" + e.studyName() + "] 함께 풀 문제집: " + e.quizTitle(),
                         e.sharerNickname() + "님이 " + e.questionCount() + "문제를 공유했어요. 첫 도전 점수로 순위가 매겨져요!",
                         "/quizzes/" + e.quizId() + "?study=" + e.studyId(), now))
+                .toList();
+        store(notifications);
+    }
+
+    @EventListener
+    public void on(BadgeEarned e) {
+        save(e.memberId(), NotificationType.BADGE, e.emoji() + " 새 배지: " + e.name(), e.description(), "/game");
+    }
+
+    /** 챌린지: 만든 사람을 뺀 스터디원 전원에게 */
+    @EventListener
+    public void on(ChallengeStarted e) {
+        LocalDateTime now = LocalDateTime.now(clock);
+        List<Notification> notifications = studyMemberRepository.findByStudyIdOrderByJoinedAtAsc(e.studyId()).stream()
+                .map(sm -> sm.getMember().getId())
+                .filter(id -> !id.equals(e.creatorId()))
+                .map(id -> new Notification(id, NotificationType.CHALLENGE, "[" + e.studyName() + "] 챌린지: " + e.title(),
+                        e.creatorNickname() + "님이 시작했어요 — " + e.days() + "일 동안 " + e.goal(), "/studies/" + e.studyId() + "?tab=challenges", now))
                 .toList();
         store(notifications);
     }

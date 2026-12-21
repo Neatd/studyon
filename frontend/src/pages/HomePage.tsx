@@ -4,6 +4,7 @@ import { feedQuery, logSummaryQuery, myStudiesQuery } from '@/api/queries'
 import type { StudyLogSummary } from '@/api/types'
 import { StudyCard } from '@/components/StudyCard'
 import { CoachCard } from '@/features/coach/CoachCard'
+import { LevelCard } from '@/features/game/LevelCard'
 import { GoalCard } from '@/features/goal/GoalCard'
 import { ReviewCard } from '@/features/notebook/ReviewCard'
 import { TodayPlanCard } from '@/features/planner/TodayPlanCard'
@@ -79,8 +80,9 @@ function Dashboard() {
           </div>
           <LinkButton to="/focus">집중 모드 시작</LinkButton>
         </div>
-        <div className="mt-5">
+        <div className="mt-5 space-y-4">
           <GoalCard />
+          <LevelCard />
         </div>
         <div className="mt-4 grid grid-cols-2 gap-4 lg:grid-cols-4">
           <StatCard label="오늘 집중 시간" value={formatDuration(summary.data?.todayFocusSeconds ?? 0)} />

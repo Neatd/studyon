@@ -1,5 +1,6 @@
 package com.studyon.study.service;
 
+import com.studyon.game.StudyChallengeRepository;
 import com.studyon.global.common.PageResponse;
 import com.studyon.global.error.BusinessException;
 import com.studyon.global.error.ErrorCode;
@@ -45,6 +46,7 @@ public class StudyService {
     private final StudyRepository studyRepository;
     private final StudyMemberRepository studyMemberRepository;
     private final StudyQuizRepository studyQuizRepository;
+    private final StudyChallengeRepository studyChallengeRepository;
     private final MemberRepository memberRepository;
     private final PostRepository postRepository;
     private final StudyLogRepository studyLogRepository;
@@ -115,6 +117,7 @@ public class StudyService {
         Study study = studyAccess.requireLeader(studyId, memberId);
         postRepository.deleteAllByStudyId(studyId);
         studyQuizRepository.deleteAllByStudyId(studyId);
+        studyChallengeRepository.deleteAllByStudyId(studyId);
         studyLogRepository.detachStudy(studyId);
         studyMemberRepository.deleteAllByStudyId(studyId);
         studyRepository.deleteById(study.getId());
