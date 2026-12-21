@@ -411,6 +411,23 @@ export function useUploadPdf(notebookId: number) {
   })
 }
 
+/** 필기·교재 사진 → 브라우저에서 줄인 뒤 올리면 AI 가 글자를 읽어 자료로 저장 */
+export function useUploadImages(notebookId: number) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async (photos: Blob[]) => {
+      const form = new FormData()
+      photos.forEach((p, i) => form.append('files', p, `photo-${i + 1}.jpg`))
+      return (await api.post<NotebookSource>(`/notebooks/${notebookId}/sources/images`, form, { timeout: 120_000 })).data
+    },
+    onSuccess: () =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: keys.notebook(notebookId) }),
+        queryClient.invalidateQueries({ queryKey: keys.notebooks }),
+      ]),
+  })
+}
+
 export function useAddText(notebookId: number) {
   const queryClient = useQueryClient()
   return useMutation({

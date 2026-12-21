@@ -59,6 +59,21 @@ public class GeminiClient {
         return call(feature, systemPrompt, List.of(Map.of("text", userPrompt)), temperature, maxOutputTokens);
     }
 
+    /** 함께 보낼 파일 (이미지·PDF). Gemini 는 inline_data 로 받은 파일을 직접 읽는다 */
+    public record InlineFile(String mimeType, byte[] data) {
+    }
+
+    /** 여러 파일(예: 필기 사진)을 함께 보내고 JSON 텍스트를 받는다. 요청 전체가 약 20MB 를 넘지 않게 호출하는 쪽에서 제한 */
+    public Optional<String> generateJsonWithFiles(String feature, String systemPrompt, String userPrompt, List<InlineFile> files,
+                                                  int maxOutputTokens) {
+        List<Map<String, Object>> parts = new ArrayList<>();
+        for (InlineFile f : files) {
+            parts.add(Map.of("inline_data", Map.of("mime_type", f.mimeType(), "data", Base64.getEncoder().encodeToString(f.data()))));
+        }
+        parts.add(Map.of("text", userPrompt));
+        return call(feature, systemPrompt, parts, 0.0, maxOutputTokens);
+    }
+
     /** PDF 원본을 함께 보내기 (스캔본 OCR 용). Gemini 는 PDF 를 직접 읽을 수 있다 */
     public Optional<String> generateJsonWithPdf(String feature, String systemPrompt, String userPrompt, byte[] pdf, int maxOutputTokens) {
         List<Map<String, Object>> parts = new ArrayList<>();

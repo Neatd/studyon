@@ -11,6 +11,7 @@ import { CitedText } from './CitedText'
 import { GeneratedBadge } from './GeneratedBadge'
 import { SourceViewer } from './SourceViewer'
 import type { AskStream } from './useAskStream'
+import { useDictation, useSpeaker } from './voice'
 
 const STARTERS = ['이 자료의 핵심을 5줄로 정리해줘', '시험에 나올 만한 개념은 뭐야?', '헷갈리기 쉬운 개념끼리 비교해줘']
 
@@ -21,6 +22,11 @@ export function ChatPanel({ notebook, ask }: { notebook: NotebookDetail; ask: As
   const { data: messages = [] } = useQuery(notebookMessagesQuery(notebook.id))
   const chunk = useChunk(notebook.id)
   const [question, setQuestion] = useState('')
+  const dictation = useDictation(setQuestion)
+  const speaker = useSpeaker()
+  useEffect(() => {
+    if (dictation.error) toast.error(dictation.error)
+  }, [dictation.error])
   const [viewing, setViewing] = useState<ChunkView | null>(null)
   const bottomRef = useRef<HTMLDivElement>(null)
   const empty = notebook.sources.length === 0
@@ -48,6 +54,7 @@ export function ChatPanel({ notebook, ask }: { notebook: NotebookDetail; ask: As
     })
 
   const send = (q: string) => {
+    dictation.stop()
     const text = q.trim()
     if (!text || ask.isPending) return
     setQuestion('')
@@ -89,6 +96,16 @@ export function ChatPanel({ notebook, ask }: { notebook: NotebookDetail; ask: As
               <div className="flex flex-wrap items-center gap-1.5 pl-1">
                 {m.mode === 'TUTOR' && <span className="rounded-full bg-violet-100 px-2 py-0.5 text-[11px] font-semibold text-violet-700">🎓 튜터</span>}
                 <GeneratedBadge by={m.generatedBy} />
+                {speaker.supported && (
+                  <button
+                    type="button"
+                    onClick={() => (speaker.speakingId === m.id ? speaker.stop() : speaker.speak(m.id, m.content))}
+                    aria-label={speaker.speakingId === m.id ? '읽기 멈추기' : '답변 읽어 주기'}
+                    className="rounded-full px-2 py-0.5 text-[11px] text-slate-500 hover:bg-slate-100"
+                  >
+                    {speaker.speakingId === m.id ? '⏹ 멈추기' : '🔊 읽어 주기'}
+                  </button>
+                )}
                 {m.citations.map((c) => (
                   <button
                     key={c.index}
@@ -143,7 +160,13 @@ export function ChatPanel({ notebook, ask }: { notebook: NotebookDetail; ask: As
           rows={1}
           className="max-h-32 min-h-11 w-full resize-none rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20 disabled:bg-slate-50"
           placeholder={
-            empty ? '자료를 올리면 질문할 수 있어요' : tutor ? '개념을 묻거나 튜터의 질문에 답해 보세요' : '질문을 입력하세요 (Enter 전송, Shift+Enter 줄바꿈)'
+            empty
+              ? '자료를 올리면 질문할 수 있어요'
+              : dictation.listening
+                ? '듣고 있어요… 말을 멈추면 끝나요'
+                : tutor
+                  ? '개념을 묻거나 튜터의 질문에 답해 보세요'
+                  : '질문을 입력하거나 🎤 로 말해 보세요'
           }
           value={question}
           disabled={empty}
@@ -157,6 +180,21 @@ export function ChatPanel({ notebook, ask }: { notebook: NotebookDetail; ask: As
           }}
           aria-label="질문"
         />
+        {dictation.supported && !ask.isPending && (
+          <button
+            type="button"
+            disabled={empty}
+            onClick={() => (dictation.listening ? dictation.stop() : dictation.start(question))}
+            aria-label={dictation.listening ? '받아쓰기 멈추기' : '음성으로 말하기'}
+            aria-pressed={dictation.listening}
+            className={clsx(
+              'flex size-11 shrink-0 items-center justify-center rounded-xl border text-lg transition disabled:opacity-40',
+              dictation.listening ? 'animate-pulse border-rose-300 bg-rose-50' : 'border-slate-200 bg-white hover:bg-slate-50',
+            )}
+          >
+            {dictation.listening ? '⏺' : '🎤'}
+          </button>
+        )}
         {ask.isPending ? (
           <Button type="button" variant="secondary" className="shrink-0" onClick={ask.stop}>
             ■ 멈추기

@@ -414,3 +414,75 @@ test('학습 분석: 지난주 리포트, 인사이트, 시간대 패턴을 본�
   await expect(page.getByText('이전 8시간 20분', { exact: false })).toBeVisible()
   await expect(page.getByRole('list', { name: '주별 자세 점수' }).getByRole('listitem', { name: '이번 주: 80점' })).toBeAttached()
 })
+
+test('AI 노트북: 필기 사진으로 자료를 올리고, 말로 질문하고, 답을 읽어 듣는다', async ({ page }) => {
+  // 받아쓰기·읽어 주기는 브라우저 기능이라 가짜로 바꿔 끼운다
+  await page.addInitScript(() => {
+    class FakeRecognition {
+      lang = ''
+      interimResults = false
+      continuous = false
+      onresult: ((e: unknown) => void) | null = null
+      onerror: ((e: unknown) => void) | null = null
+      onend: (() => void) | null = null
+      start() {
+        setTimeout(() => {
+          this.onresult?.({ resultIndex: 0, results: [{ isFinal: false, 0: { transcript: '인덱스는' } }] })
+          this.onresult?.({ resultIndex: 0, results: [{ isFinal: true, 0: { transcript: '인덱스는 왜 쓰나요' } }] })
+          this.onend?.()
+        }, 50)
+      }
+      stop() {
+        this.onend?.()
+      }
+    }
+    const w = window as unknown as Record<string, unknown>
+    // 최신 크롬은 접두사 없는 SpeechRecognition 도 있어서 둘 다 바꾼다
+    for (const key of ['SpeechRecognition', 'webkitSpeechRecognition']) {
+      Object.defineProperty(window, key, { value: FakeRecognition, configurable: true, writable: true })
+    }
+    // 업로드한 파일 확인용: FormData 에 무엇이 담기는지 기록
+    w.__formParts = []
+    const append = FormData.prototype.append
+    FormData.prototype.append = function (this: FormData, name: string, value: string | Blob, filename?: string) {
+      if (value instanceof Blob) (w.__formParts as unknown[]).push({ name, type: value.type, size: value.size, filename })
+      return filename === undefined ? append.call(this, name, value) : append.call(this, name, value as Blob, filename)
+    }
+    w.__spoken = []
+    window.speechSynthesis.speak = (u: SpeechSynthesisUtterance) => {
+      ;(w.__spoken as string[]).push(u.text)
+    }
+  })
+  await mockApi(page)
+  await loginAs(page)
+  await page.getByRole('link', { name: 'AI 노트북' }).first().click()
+  await page.getByLabel('노트북 이름').fill('데이터베이스')
+  await page.getByRole('button', { name: '만들기' }).click()
+  await expect(page).toHaveURL(/\/notebooks\/21$/)
+
+  // 1x1 PNG 두 장 → 브라우저에서 JPEG 로 줄여 올린다
+  const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFBQIAX8jx0gAAAABJRU5ErkJggg==', 'base64')
+  await page.getByLabel('사진 파일').setInputFiles([
+    { name: 'note-1.png', mimeType: 'image/png', buffer: png },
+    { name: 'note-2.png', mimeType: 'image/png', buffer: png },
+  ])
+  await expect(page.getByText('사진 2장에서 1,234자를 읽었어요.')).toBeVisible()
+  const parts = await page.evaluate(() => (window as unknown as { __formParts: { name: string; type: string }[] }).__formParts)
+  expect(parts).toEqual([
+    expect.objectContaining({ name: 'files', type: 'image/jpeg', filename: 'photo-1.jpg' }),
+    expect.objectContaining({ name: 'files', type: 'image/jpeg', filename: 'photo-2.jpg' }),
+  ])
+  await expect(page.getByRole('listitem').filter({ hasText: '사진 2장 (2026-12-21)' })).toContainText('2장 · 1,234자 · AI 판독')
+
+  // 🎤 → 받아쓴 문장이 입력창에 → 보내기
+  await page.getByRole('button', { name: '음성으로 말하기' }).click()
+  await expect(page.getByLabel('질문')).toHaveValue('인덱스는 왜 쓰나요')
+  await page.getByLabel('질문').press('Enter')
+  await expect(page.getByText(/검색 속도를 높이기 위한 자료구조예요/)).toBeVisible()
+
+  // 🔊 → 인용 번호 없이 읽는다
+  await page.getByRole('button', { name: '답변 읽어 주기' }).click()
+  const spoken = await page.evaluate(() => (window as unknown as { __spoken: string[] }).__spoken)
+  expect(spoken[0]).toContain('검색 속도를 높이기 위한 자료구조예요')
+  expect(spoken[0]).not.toContain('[1]')
+})

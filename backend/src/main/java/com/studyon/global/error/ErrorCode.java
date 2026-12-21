@@ -69,6 +69,8 @@ public enum ErrorCode {
     UNSUPPORTED_FILE(HttpStatus.BAD_REQUEST, "PDF 파일만 올릴 수 있어요."),
     UNREADABLE_PDF(HttpStatus.BAD_REQUEST, "PDF 를 읽을 수 없어요."),
     EMPTY_SOURCE(HttpStatus.BAD_REQUEST, "자료에서 읽을 수 있는 글자가 없어요."),
+    IMAGE_UPLOAD_INVALID(HttpStatus.BAD_REQUEST, "사진은 JPG·PNG·WEBP 로 한 번에 10장, 장당 4MB · 합계 12MB 까지 올릴 수 있어요."),
+    AI_REQUIRED(HttpStatus.BAD_REQUEST, "이 기능은 AI 가 필요해요. 오늘 AI 사용량이 남아 있는지 확인해 주세요."),
     NO_SOURCES(HttpStatus.BAD_REQUEST, "먼저 노트북에 자료를 올려주세요."),
     QUIZ_NOT_FOUND(HttpStatus.NOT_FOUND, "문제집을 찾을 수 없습니다."),
     FLASHCARD_NOT_FOUND(HttpStatus.NOT_FOUND, "카드를 찾을 수 없습니다."),

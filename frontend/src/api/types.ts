@@ -347,7 +347,7 @@ export interface NotebookSummary {
 export interface NotebookSource {
   id: number
   title: string
-  type: 'PDF' | 'TEXT'
+  type: 'PDF' | 'TEXT' | 'IMAGE'
   pageCount: number
   charCount: number
   extraction: 'TEXT' | 'OCR' | 'PASTE'

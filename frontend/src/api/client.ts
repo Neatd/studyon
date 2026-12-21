@@ -11,7 +11,9 @@ import type { ApiProblem, TokenResponse } from './types'
 export const api = axios.create({
   baseURL: import.meta.env.VITE_API_BASE_URL ?? '/api',
   withCredentials: true,
-  headers: { 'Content-Type': 'application/json' },
+  // Content-Type 은 지정하지 않는다: 객체는 axios 가 알아서 application/json 으로,
+  // FormData(PDF·사진 업로드)는 브라우저가 multipart/form-data; boundary=... 로 붙인다.
+  // (기본값을 application/json 으로 두면 axios 1.x 가 FormData 를 JSON 으로 바꿔 파일이 사라진다)
 })
 
 api.interceptors.request.use((config) => {

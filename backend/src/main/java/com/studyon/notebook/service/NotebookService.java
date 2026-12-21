@@ -19,6 +19,7 @@ import com.studyon.notebook.service.NotebookDtos.NotebookDetail;
 import com.studyon.notebook.service.NotebookDtos.NotebookRequest;
 import com.studyon.notebook.service.NotebookDtos.NotebookSummary;
 import com.studyon.notebook.service.NotebookDtos.SourceResponse;
+import com.studyon.notebook.text.ImageFormat;
 import com.studyon.notebook.text.PdfTextExtractor;
 import com.studyon.notebook.text.TextChunker;
 import lombok.RequiredArgsConstructor;
@@ -31,6 +32,7 @@ import org.springframework.web.multipart.MultipartFile;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.time.Clock;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
@@ -53,6 +55,7 @@ public class NotebookService {
     private final NotebookMessageRepository messageRepository;
     private final NotebookAccess access;
     private final PdfOcr pdfOcr;
+    private final ImageOcr imageOcr;
     private final AiQuota aiQuota;
     private final GeminiClient gemini;
     private final AppProperties properties;
@@ -145,6 +148,29 @@ public class NotebookService {
         return saveSource(notebook, title, SourceType.PDF, pages, true, extraction);
     }
 
+    /** 사진: 한 번에 올리는 장수·크기. Gemini 요청 한 건(약 20MB, base64 로 1.33배)에 들어가도록 */
+    static final int MAX_IMAGES = 10;
+    static final long MAX_IMAGE_BYTES = 4L * 1024 * 1024;
+    static final long MAX_IMAGES_TOTAL_BYTES = 12L * 1024 * 1024;
+
+    /** 필기·교재 사진 → AI 가 글자를 읽어 자료로 저장 (사진 한 장 = 한 쪽). 원본 사진은 저장하지 않는다 */
+    public SourceResponse addImages(Long memberId, Long notebookId, String title, List<MultipartFile> files) {
+        Notebook notebook = access.requireOwner(notebookId, memberId);
+        checkSourceLimit(notebookId);
+        List<GeminiClient.InlineFile> images = readImages(files);
+        if (!gemini.enabled() || !aiQuota.tryAcquire(memberId, "OCR")) {
+            throw new BusinessException(ErrorCode.AI_REQUIRED, gemini.enabled()
+                    ? "오늘 AI 사용량을 다 써서 사진을 읽을 수 없어요. 내일 다시 올리거나, 내용을 붙여 넣어 주세요."
+                    : "사진 속 글자를 읽으려면 AI 가 필요해요. 내용을 텍스트로 붙여 넣어 주세요.");
+        }
+        List<String> pages = imageOcr.read(images).orElseThrow(() -> new BusinessException(ErrorCode.EMPTY_SOURCE,
+                "사진에서 글자를 읽지 못했어요. 글자가 잘 보이게 밝은 곳에서 다시 찍어 주세요."));
+        String name = title == null || title.isBlank()
+                ? "사진 " + images.size() + "장 (" + LocalDate.now(clock) + ")"
+                : title.trim();
+        return saveSource(notebook, name.length() > 200 ? name.substring(0, 200) : name, SourceType.IMAGE, pages, true, Extraction.OCR);
+    }
+
     public SourceResponse addText(Long memberId, Long notebookId, String title, String text) {
         Notebook notebook = access.requireOwner(notebookId, memberId);
         checkSourceLimit(notebookId);
@@ -203,6 +229,31 @@ public class NotebookService {
         if (sourceRepository.countByNotebookId(notebookId) >= properties.ai().maxSourcesPerNotebook()) {
             throw new BusinessException(ErrorCode.SOURCE_LIMIT);
         }
+    }
+
+    private static List<GeminiClient.InlineFile> readImages(List<MultipartFile> files) {
+        if (files == null || files.isEmpty() || files.size() > MAX_IMAGES) {
+            throw new BusinessException(ErrorCode.IMAGE_UPLOAD_INVALID);
+        }
+        long total = 0;
+        List<GeminiClient.InlineFile> images = new ArrayList<>();
+        for (MultipartFile file : files) {
+            if (file.isEmpty() || file.getSize() > MAX_IMAGE_BYTES) {
+                throw new BusinessException(ErrorCode.IMAGE_UPLOAD_INVALID);
+            }
+            total += file.getSize();
+            if (total > MAX_IMAGES_TOTAL_BYTES) {
+                throw new BusinessException(ErrorCode.IMAGE_UPLOAD_INVALID);
+            }
+            try {
+                byte[] bytes = file.getBytes();
+                String mime = ImageFormat.mimeOf(bytes).orElseThrow(() -> new BusinessException(ErrorCode.IMAGE_UPLOAD_INVALID));
+                images.add(new GeminiClient.InlineFile(mime, bytes));
+            } catch (IOException e) {
+                throw new BusinessException(ErrorCode.IMAGE_UPLOAD_INVALID);
+            }
+        }
+        return images;
     }
 
     private byte[] readPdf(MultipartFile file) {

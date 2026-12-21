@@ -309,6 +309,15 @@ export async function mockApi(page: Page, options: { termsAgreed?: boolean; admi
         ai: { available: true, remainingToday: 29, dailyLimit: 30 }, createdAt: '2026-12-13T09:00:00',
       })
     }
+    if (path === '/notebooks/21/sources/images' && method === 'POST') {
+      // Playwright 는 스트리밍된 multipart 본문을 다 주지 않으므로 형식만 확인 (보낸 파일은 테스트가 FormData 로 검사)
+      if (!((await route.request().allHeaders())['content-type'] ?? '').startsWith('multipart/form-data')) {
+        return json(route, 400, { code: 'IMAGE_UPLOAD_INVALID', detail: '사진 형식 오류' })
+      }
+      const source = { id: 32, title: '사진 2장 (2026-12-21)', type: 'IMAGE', pageCount: 2, charCount: 1234, extraction: 'OCR', createdAt: '2026-12-21T09:01:00' }
+      nb.sources.push(source)
+      return json(route, 201, source)
+    }
     if (path === '/notebooks/21/sources/text' && method === 'POST') {
       const body = route.request().postDataJSON() as { title: string }
       const source = { id: 31, title: body.title, type: 'TEXT', pageCount: 0, charCount: 460, extraction: 'PASTE', createdAt: '2026-12-13T09:01:00' }

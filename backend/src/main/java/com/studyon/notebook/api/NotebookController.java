@@ -95,6 +95,15 @@ public class NotebookController {
         return notebookService.addPdf(memberId, id, file);
     }
 
+    @Operation(summary = "사진 올리기", description = "필기·교재·문제집 사진 1~10장 (JPG·PNG·WEBP, 장당 4MB·합계 12MB). AI 가 글자를 읽어 자료로 저장, 원본 사진은 저장하지 않음")
+    @PostMapping(value = "/{id}/sources/images", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @ResponseStatus(HttpStatus.CREATED)
+    public SourceResponse uploadImages(@LoginMember Long memberId, @PathVariable Long id,
+                                       @RequestPart("files") List<MultipartFile> files,
+                                       @RequestParam(required = false) String title) {
+        return notebookService.addImages(memberId, id, title, files);
+    }
+
     @Operation(summary = "텍스트 붙여 넣기", description = "강의 노트, 웹 문서 등 (최대 20만 자)")
     @PostMapping("/{id}/sources/text")
     @ResponseStatus(HttpStatus.CREATED)
