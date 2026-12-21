@@ -92,7 +92,8 @@ jobs:
             if ! cmp -s Caddyfile .Caddyfile.applied; then
               if docker compose --env-file .env -f docker-compose.prod.yml run --rm --no-deps -T caddy \
                    caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile; then
-                docker compose --env-file .env -f docker-compose.prod.yml up -d --force-recreate caddy
+                # --no-deps: caddy 만 다시 만든다 (없으면 depends_on 인 backend·frontend 까지 같이 재시작됨)
+                docker compose --env-file .env -f docker-compose.prod.yml up -d --no-deps --force-recreate caddy
                 cp Caddyfile .Caddyfile.applied
               else
                 echo "::error::Caddyfile 검사 실패 — 적용하지 않았어요 (이전 설정으로 계속 동작)"
