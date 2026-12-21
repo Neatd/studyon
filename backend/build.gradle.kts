@@ -1,6 +1,6 @@
 plugins {
     java
-    id("org.springframework.boot") version "4.1.2"
+    id("org.springframework.boot") version "4.2.0"
     id("io.spring.dependency-management") version "1.1.7"
 }
 
@@ -29,7 +29,7 @@ dependencies {
     implementation("org.springframework.boot:spring-boot-starter-validation")
     implementation("org.springframework.boot:spring-boot-starter-cache")
     implementation("com.github.ben-manes.caffeine:caffeine")
-    implementation("org.apache.pdfbox:pdfbox:3.0.7") // AI 노트북: PDF 텍스트 추출 // 랭킹 등 자주 읽는 집계 결과를 메모리에 60초 캐시
+    implementation("org.apache.pdfbox:pdfbox:3.0.8") // AI 노트북: PDF 텍스트 추출 // 랭킹 등 자주 읽는 집계 결과를 메모리에 60초 캐시
     implementation("org.springframework.boot:spring-boot-starter-mail") // 비밀번호 재설정 메일 (SMTP 미설정 시 로그로 대체)
     implementation("org.springframework.boot:spring-boot-starter-actuator")
     implementation("io.micrometer:micrometer-registry-prometheus") // /actuator/prometheus (서버 내부에서만 접근)
@@ -47,7 +47,7 @@ dependencies {
     runtimeOnly("com.h2database:h2") // local 프로필 / 테스트용 인메모리 DB
 
     // API 문서 (Swagger UI: /swagger-ui.html)
-    implementation("org.springdoc:springdoc-openapi-starter-webmvc-ui:3.1.1")
+    implementation("org.springdoc:springdoc-openapi-starter-webmvc-ui:3.3.0")
 
     compileOnly("org.projectlombok:lombok")
     annotationProcessor("org.projectlombok:lombok")
