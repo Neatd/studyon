@@ -69,7 +69,7 @@ class LearningAnalyticsTest {
         assertThat(r.weeks().get(3).quizPercent()).isEqualTo(90);
         assertThat(r.weeks().get(2).recallPercent()).isEqualTo(50);
         assertThat(r.weekly().start()).isEqualTo(MONDAY.minusWeeks(1));
-        assertThat(r.weekly().bestDay()).isEqualTo("금");
+        assertThat(r.weekly().bestDay()).isEqualTo("화"); // 화·목 110분 동점이면 앞선 요일
         assertThat(r.weekly().topSubject()).isEqualTo("수학");
 
         assertThat(r.insights()).extracting(Insight::title).contains(
