@@ -7,7 +7,7 @@ COPY . .
 RUN npm run build
 
 # ---- serve ----
-FROM nginx:1.27-alpine
+FROM nginx:1.31-alpine
 COPY nginx.conf /etc/nginx/conf.d/default.conf
 # /etc/nginx/templates/*.template → 시작할 때 envsubst 결과가 NGINX_ENVSUBST_OUTPUT_DIR 에 생긴다
 COPY nginx/security-headers.conf.template /etc/nginx/templates/security-headers.conf.template
