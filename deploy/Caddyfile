@@ -2,8 +2,9 @@
 # 카메라(getUserMedia)는 HTTPS 에서만 동작하므로 반드시 https 로 서빙해야 한다.
 
 {$DOMAIN} {
-	# AI 답변 스트리밍(SSE)은 압축하면 조각이 모였다가 한꺼번에 와서 압축하지 않는다
-	@compressible not path */messages/stream
+	# SSE(AI 답변 스트리밍 …/messages/stream, 함께 집중 …/together/stream)는
+	# 압축하면 조각이 모였다가 한꺼번에 와서 압축하지 않는다. 스트림 경로는 모두 /stream 으로 끝난다
+	@compressible not path */stream
 	encode @compressible gzip
 	# 운영 엔드포인트는 외부에 노출하지 않는다 (서버 안에서 docker compose exec 로 확인)
 	@internal path /actuator* /api/actuator*

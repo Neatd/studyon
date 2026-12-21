@@ -30,6 +30,7 @@ import type {
   StudyRequest,
   Subject,
   TokenResponse,
+  TogetherState,
   VideoToken,
 } from './types'
 
@@ -576,5 +577,33 @@ export function useDeleteChallenge(studyId: number) {
       await api.delete(`/studies/${studyId}/challenges/${challengeId}`)
     },
     onSuccess: () => queryClient.invalidateQueries({ queryKey: keys.challenges(studyId) }),
+  })
+}
+
+// ── 함께 집중 ─────────────────────────────────────────
+
+/** 시작·멈춤은 응답으로 받은 새 상태를 바로 화면에 반영한다 (SSE 로도 곧 같은 상태가 온다) */
+export function useStartTogether(studyId: number) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async (body: { focusMinutes: number; breakMinutes: number; rounds: number }) =>
+      (await api.post<TogetherState>(`/studies/${studyId}/together`, body)).data,
+    onSuccess: (state) => queryClient.setQueryData(keys.together(studyId), state),
+  })
+}
+
+export function useStopTogether(studyId: number) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async () => (await api.delete<TogetherState>(`/studies/${studyId}/together`)).data,
+    onSuccess: (state) => queryClient.setQueryData(keys.together(studyId), state),
+  })
+}
+
+export function useTogetherAway(studyId: number) {
+  return useMutation({
+    mutationFn: async (away: boolean) => {
+      await api.put(`/studies/${studyId}/together/away`, { away })
+    },
   })
 }

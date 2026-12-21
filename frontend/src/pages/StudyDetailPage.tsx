@@ -5,7 +5,7 @@ import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
 import { toast } from 'sonner'
 import { getErrorMessage } from '@/api/client'
 import { useDeleteStudy, useInviteCode, useJoinStudy, useLeaveStudy } from '@/api/mutations'
-import { studyMembersQuery, studyPostsQuery, studyQuery } from '@/api/queries'
+import { studyMembersQuery, studyPostsQuery, studyQuery, togetherQuery } from '@/api/queries'
 import type { StudyDetail } from '@/api/types'
 import { Pagination } from '@/components/Pagination'
 import { StudyBoardPanel } from '@/features/board/StudyBoardPanel'
@@ -87,7 +87,10 @@ function StudyHeader({ study }: { study: StudyDetail }) {
 
       <div className="mt-6 flex flex-wrap gap-2">
         {study.myRole ? (
-          <LinkButton to={`/studies/${study.id}/room`}>🎥 화상 스터디 입장</LinkButton>
+          <>
+            <LinkButton to={`/studies/${study.id}/room`}>🎥 화상 스터디 입장</LinkButton>
+            <TogetherButton studyId={study.id} />
+          </>
         ) : (
           <Button onClick={onJoin} loading={join.isPending} disabled={study.full}>
             {study.full ? '정원이 가득 찼어요' : '스터디 가입하기'}
@@ -250,5 +253,21 @@ function InviteButton({ studyId, isLeader }: { studyId: number; isLeader: boolea
         </Button>
       )}
     </>
+  )
+}
+
+/** 함께 집중 입장 버튼: 진행 중이면 몇 명이 하고 있는지 같이 보여 준다 */
+function TogetherButton({ studyId }: { studyId: number }) {
+  const { data } = useQuery(togetherQuery(studyId))
+  const running = data?.session && data.session.endsAt > data.serverTime
+  return (
+    <LinkButton to={`/studies/${studyId}/together`} variant="secondary">
+      ⏱ 함께 집중
+      {running && (
+        <span className="ml-1.5 rounded-full bg-rose-500 px-2 py-0.5 text-xs text-white">
+          진행 중 {data.participants.length}명
+        </span>
+      )}
+    </LinkButton>
   )
 }

@@ -1,5 +1,7 @@
 package com.studyon.notification.service;
 
+import java.util.Set;
+
 /**
  * 다른 도메인이 발행하고 알림 모듈이 구독하는 이벤트.
  * 스터디/게시글/학습 기록 서비스는 알림 테이블을 모른다 → 알림 방식(앱 안, 메일, 푸시)을 바꿔도 그쪽 코드는 그대로.
@@ -30,6 +32,11 @@ public final class NotificationEvents {
     }
 
     public record WeeklyReportReady(Long memberId, String title, String body) {
+    }
+
+    /** alreadyHere: 이미 방에 들어와 있는 사람 (알림 불필요) */
+    public record TogetherStarted(Long studyId, String studyName, Long hostId, String hostNickname, int focusMinutes,
+                                  int rounds, Set<Long> alreadyHere) {
     }
 
     public record GoalAchieved(Long memberId, int goalMinutes, int streakDays) {

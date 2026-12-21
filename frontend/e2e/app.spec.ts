@@ -486,3 +486,54 @@ test('AI 노트북: 필기 사진으로 자료를 올리고, 말로 질문하고
   expect(spoken[0]).toContain('검색 속도를 높이기 위한 자료구조예요')
   expect(spoken[0]).not.toContain('[1]')
 })
+
+test('함께 집중: 스터디원과 같은 타이머를 시작하고, 자리 비움이 보이며, 라운드가 끝나면 학습 기록이 남는다', async ({ page }) => {
+  await page.clock.install({ time: new Date('2026-12-21T20:00:00+09:00') })
+  await mockApi(page)
+  const logs: { studyId: number; focusSeconds: number; postureWarnings: number }[] = []
+  const starts: unknown[] = []
+  page.on('request', (r) => {
+    if (r.method() !== 'POST') return
+    if (r.url().endsWith('/api/study-logs')) logs.push(r.postDataJSON())
+    if (r.url().endsWith('/api/studies/7/together')) starts.push(r.postDataJSON())
+  })
+  await loginAs(page)
+  await page.goto('/studies/7/together')
+
+  await expect(page.getByRole('heading', { name: '⏱ 함께 집중 · 매일 알고리즘' })).toBeVisible()
+  await expect(page.getByText('● 실시간 연결됨')).toBeVisible()
+  const people = page.getByRole('list', { name: '방에 있는 사람' })
+  await expect(people.getByRole('listitem')).toHaveCount(2)
+  await expect(people.getByRole('listitem').filter({ hasText: '열공러' })).toContainText('대기 중')
+
+  // 25분 집중 · 5분 휴식 × 2라운드
+  await page.getByLabel('라운드').selectOption('2')
+  await expect(page.getByText('모두 55분')).toBeVisible()
+  await page.getByRole('button', { name: '⏱ 함께 시작하기' }).click()
+  await expect.poll(() => starts).toEqual([{ focusMinutes: 25, breakMinutes: 5, rounds: 2 }])
+  await expect(page.getByText('집중 1 / 2 라운드')).toBeVisible()
+  await expect(page.getByRole('timer', { name: '남은 시간' })).toHaveText(/^2[45]:\d\d$/)
+  await expect(people.getByRole('listitem').filter({ hasText: '열공러' })).toContainText('집중 중')
+
+  // 자리 비움은 방 안의 모두에게 보인다 (SSE 로 새 상태가 온다)
+  await page.getByRole('button', { name: '🚶 잠깐 자리 비움' }).click()
+  await expect(people.getByRole('listitem').filter({ hasText: '테스터' })).toContainText('자리 비움')
+  await page.getByRole('button', { name: '🙋 돌아왔어요' }).click()
+  await expect(people.getByRole('listitem').filter({ hasText: '테스터' })).toContainText('집중 중')
+
+  // 25분이 지나면 모두의 화면이 휴식으로 바뀌고, 자리에 있던 시간이 이 스터디 기록으로 저장된다
+  await page.clock.runFor('25:01')
+  await expect(page.getByText('쉬는 시간 · 다음은 2라운드')).toBeVisible()
+  await expect(page.getByText('☕ 쉬는 시간이에요 (5분)')).toBeVisible()
+  await expect.poll(() => logs.length).toBe(1)
+  expect(logs[0]).toMatchObject({ studyId: 7, postureWarnings: 0 })
+  expect(logs[0].focusSeconds).toBeGreaterThan(1400) // 자리 비운 몇 초는 빠진다
+  expect(logs[0].focusSeconds).toBeLessThanOrEqual(1500)
+  await expect(page.getByText(/함께 집중 2[45]분을 학습 기록에 남겼어요/)).toBeVisible()
+
+  // 시작한 사람은 멈출 수 있다
+  page.once('dialog', (d) => void d.accept())
+  await page.getByRole('button', { name: '멈추기' }).click()
+  await expect(page.getByRole('button', { name: '⏱ 함께 시작하기' })).toBeVisible()
+  expect(logs).toHaveLength(1) // 휴식 중에 멈췄으니 더 남길 것이 없다
+})

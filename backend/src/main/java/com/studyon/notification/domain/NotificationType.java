@@ -9,5 +9,6 @@ public enum NotificationType {
     BADGE,          // 새 배지
     CHALLENGE,      // 가입한 스터디에 새 챌린지
     WEEKLY_REPORT,  // 월요일 아침 지난주 학습 리포트
-    SYSTEM_ALERT    // 운영자: 장애 알림
+    SYSTEM_ALERT,   // 운영자: 장애 알림
+    TOGETHER        // 가입한 스터디에서 함께 집중 시작
 }

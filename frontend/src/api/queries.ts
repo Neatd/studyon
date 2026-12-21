@@ -44,6 +44,7 @@ import type {
   StudySummary,
   Subject,
   SubjectStats,
+  TogetherState,
 } from './types'
 
 /**
@@ -92,6 +93,7 @@ export const keys = {
   notifications: ['notifications'] as const,
   unreadCount: ['notifications', 'unread-count'] as const,
   presence: ['presence'] as const,
+  together: (studyId: number) => ['together', studyId] as const,
   subjects: ['subjects'] as const,
   subjectStats: (days: number) => ['subjects', 'stats', days] as const,
   exams: ['exams'] as const,
@@ -388,5 +390,13 @@ export const adminSystemQuery = (minutes: number) =>
   queryOptions({
     queryKey: keys.adminSystem(minutes),
     queryFn: async () => (await api.get<SystemSnapshot>('/admin/system', { params: { minutes } })).data,
+    refetchInterval: 30_000,
+  })
+
+/** 스터디 상세에서 "지금 함께 집중 중" 표시용 (방 안에서는 SSE 로 받는다) */
+export const togetherQuery = (studyId: number) =>
+  queryOptions({
+    queryKey: keys.together(studyId),
+    queryFn: async () => (await api.get<TogetherState>(`/studies/${studyId}/together`)).data,
     refetchInterval: 30_000,
   })

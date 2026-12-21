@@ -81,7 +81,7 @@ flowchart TB
 ```mermaid
 flowchart TB
     learn["<b>학습</b><br/>notebook · quiz · flashcard · planner · coach"]
-    social["<b>소셜 · 동기 부여</b><br/>study · post · video · presence · game · analytics · report"]
+    social["<b>소셜 · 동기 부여</b><br/>study · post · video · presence · together · game · analytics · report"]
     core["<b>핵심</b><br/>member · auth · studylog · subject"]
     ai["<b>ai</b><br/>GeminiClient · 하루 한도 · 검증"]
     notify["<b>notification → push</b><br/>앱 안 알림 · 커밋 후 웹 푸시"]
@@ -98,6 +98,7 @@ flowchart TB
 |---|---|
 | `auth` · `member` | JWT + 회전하는 refresh 쿠키, 소셜 로그인, 비밀번호 재설정, 탈퇴(모든 도메인 데이터 정리) |
 | `study` · `post` · `video` | 스터디 모집·가입(비관적 락), 게시판, LiveKit 입장 토큰 |
+| `together` | 함께 집중: 시작 시각만 저장하고 단계는 계산(`TogetherTimer`), 방 안의 사람은 SSE 연결로(`TogetherHub`) |
 | `studylog` · `subject` | 집중 기록 검증·저장, 랭킹(60초 캐시), 연속 기록, 과목·시험 |
 | `notebook` · `quiz` · `flashcard` | PDF RAG 질의(SSE), 가이드·마인드맵, 문제집·채점·오답 분석, SM-2 복습 |
 | `planner` · `coach` | 규칙으로 뼈대를 짜고 AI 는 문구만 다듬는 7일 계획, 주간 코치 |
@@ -188,6 +189,7 @@ XP·리그 순위·리포트를 따로 쌓지 않으므로 기록이 지워지�
 | 12 | 장애 알림을 **앱이 스스로** 판단 | 외부 모니터링 서비스·서버 없이 바로 동작 | 앱이 통째로 죽으면 못 알림 → 배포 헬스체크·(선택) 외부 업타임 감시가 보완 |
 | 9 | 요청 제한은 **메모리 고정 윈도우** | 서버 1대에서 충분, 의존성 없음 | 여러 대에서는 Redis 필요 |
 | 10 | 시간은 **주입한 Clock** 으로만 | 자정·월요일 경계 테스트가 흔들리지 않게 | 모든 서비스가 Clock 을 받아야 함 |
+| 13 | 함께 집중은 **SSE + 계산하는 타이머** (WebSocket·매초 폴링 X) | 서버→브라우저 한 방향이면 충분하고, 기존 인증(Authorization 헤더)·Caddy 를 그대로 씀. 타이머는 시작 시각만 보내고 각자 계산하므로 소식은 "들어옴·나감·자리 비움·시작·멈춤" 때만 | 연결 목록이 서버 메모리에 있어 서버가 2대가 되면 Redis Pub/Sub 로 변경 알림을 나눠야 함. 배포 때는 연결을 먼저 닫고 브라우저가 다시 붙음 |
 
 ## 7. 품질을 지키는 장치
 
@@ -197,13 +199,13 @@ XP·리그 순위·리포트를 따로 쌓지 않으므로 기록이 지워지�
 | 통합 테스트 | API 권한(남의 자원 404·403), 검증, 알림 연쇄 | MockMvc + H2 |
 | 동시성·성능 | 정원 초과 방지 락, 랭킹 쿼리 실행 계획 | Testcontainers MySQL, `perf.yml` |
 | 부하 | 로그인 사용자 여정 100 VU | k6, `loadtest.yml` |
-| E2E | 주요 화면 흐름 21개 | Playwright (가짜 API) |
+| E2E | 주요 화면 흐름 23개 | Playwright (가짜 API) |
 | 보안 | 정적 분석·비밀 값·의존성·설정·운영 헤더 | `security.yml`, [SECURITY.md](SECURITY.md) |
 | 운영 | 요청·오류·응답 시간 목표(300ms)·자원 | 운영 → 시스템 상태, `/actuator/prometheus` |
 
 ## 8. 커지면 바꿀 곳
 
-1. **서버 2대 이상**: Caffeine → Redis(랭킹·리그 캐시, 요청 제한), 스케줄러는 ShedLock 으로 한 대만 실행
+1. **서버 2대 이상**: Caffeine → Redis(랭킹·리그 캐시, 요청 제한), 스케줄러는 ShedLock 으로 한 대만 실행, 함께 집중 방의 변경 알림은 Redis Pub/Sub
 2. **AI 사용량 증가**: 스트리밍을 가상 스레드로, 문제집 생성은 큐(비동기 작업)로 분리
 3. **기록이 수천만 건**: 리그·분석용 일별 집계 테이블(배치)로 읽기 비용 고정
 4. **관측**: Grafana 프로필 상시화, 앱 밖에서 보는 업타임 감시 추가 (앱 안 알림은 이미 있음)

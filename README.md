@@ -18,6 +18,7 @@
 | 📚 스터디 | 개설 · 검색(카테고리/키워드) · 가입/탈퇴 · 정원 관리 · 스터디장 권한 |
 | 📝 게시판 | 스터디 멤버 전용 게시판, 작성자 수정 / 작성자·스터디장 삭제, 홈 피드 |
 | 🎥 화상 스터디 | LiveKit(WebRTC) 화상방, 스터디 멤버만 입장 토큰 발급, **채팅**과 스터디원 **집중·자세 상태 공유** |
+| ⏱ **함께 집중** | 카메라 없이 스터디원끼리 **같은 뽀모도로**(집중·휴식·라운드)를 돌리기. 누가 방에 있고 누가 자리를 비웠는지 **SSE 로 실시간** 표시, 시작하면 방에 없는 스터디원에게 알림, 라운드가 끝날 때 자리에 있던 시간만 학습 기록으로 저장 |
 | 🧍 실시간 자세 감지 | MediaPipe Pose 로 **브라우저 내 추론** — 7가지 자세 문제 판정(**3D 깊이로 머리 앞으로 내밂** 포함), 화면 거리(cm) 추정, 개인 맞춤 기준, 히스테리시스, 실시간 자세 품질 0~100과 분 단위 그래프, 문제별 스트레칭 안내, 기기 성능에 맞춘 모델 자동 선택 |
 | ⏱️ 학습 기록 | 집중 타이머(일시정지 제외), **세션 자세 점수**, 자세 문제별 횟수, 50분 휴식 알림, 오늘/7일 통계와 자세 리포트 |
 | 🎯 목표 · 연속 학습 | 하루 목표 시간과 달성률, 🔥 연속 학습일, 12주 잔디 캘린더 |
@@ -358,6 +359,7 @@ erDiagram
 | GET · PATCH · DELETE | `/api/posts/{id}` | 게시글 상세 / 수정 / 삭제 | ✅ |
 | GET | `/api/posts/feed` | 내 스터디 새 글 | ✅ |
 | POST | `/api/studies/{id}/video-token` | 화상방 입장 토큰 (멤버) | ✅ |
+| GET · POST · DELETE · PUT | `/api/studies/{id}/together` · `/stream`(SSE) · `/away` | 함께 집중: 상태 / 방에 들어가기 / 시작(스터디원) / 멈추기(시작한 사람·스터디장) / 자리 비움 | ✅ |
 | POST · GET | `/api/study-logs` · `/api/study-logs/me` | 학습 기록 저장 / 목록 | ✅ |
 | GET | `/api/study-logs/me/summary` | 오늘 + 7일 통계, 자세 점수, 자세 문제별 횟수 | ✅ |
 | GET | `/api/study-logs/me/goal-status` | 목표 달성률, 연속 학습일, 12주 잔디 | ✅ |
@@ -441,7 +443,7 @@ docker compose up --build
 | [EMAIL_AND_DOMAIN.md](docs/EMAIL_AND_DOMAIN.md) | Gmail 로 0원 메일 발송, 도메인 구매·DNS·전환 체크리스트, SPF/DKIM |
 | [SOCIAL_LOGIN.md](docs/SOCIAL_LOGIN.md) | Google·Kakao 로그인 키 발급 |
 | [AI_NOTEBOOK.md](docs/AI_NOTEBOOK.md) | AI 노트북 구조(RAG·검증·오프라인 대체), 비용 한도, 프롬프트, 한계와 다음 단계 |
-| [ARCHITECTURE.md](docs/ARCHITECTURE.md) | 구성·배포도, 모듈 지도, SSE·푸시·게임/분석 흐름, 설계 결정(ADR) 12개, 커지면 바꿀 곳 |
+| [ARCHITECTURE.md](docs/ARCHITECTURE.md) | 구성·배포도, 모듈 지도, SSE·푸시·게임/분석 흐름, 설계 결정(ADR) 13개, 커지면 바꿀 곳 |
 | [SECURITY.md](docs/SECURITY.md) | OWASP Top 10 대응표, CSP·HSTS 헤더, 자동 보안 점검, 받아들인 위험, 점검 체크리스트 |
 | [PERFORMANCE.md](docs/PERFORMANCE.md) | 대용량 데이터 랭킹 성능 측정 방법과 결과, 로그인 사용자 여정 부하 테스트(k6, 100 VU) |
 
@@ -476,6 +478,7 @@ studyon/
 │     ├─ study/board/           # 스터디 주간 목표·진행 현황
 │     ├─ notification/          # 앱 안 알림 (도메인 이벤트 구독)
 │     ├─ presence/              # 지금 공부 중 (heartbeat)
+│     ├─ together/              # 함께 집중: 공용 뽀모도로 계산, SSE 방(접속·자리 비움)
 │     ├─ report/  admin/        # 신고, 운영자 지표·신고 처리
 │     ├─ ai/                    # Gemini 클라이언트, 하루 AI 사용량 한도
 │     ├─ notebook/              # AI 노트북: 자료·청크·BM25·질문(RAG)·학습 가이드·오프라인 생성

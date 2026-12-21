@@ -35,6 +35,7 @@ const MyPage = lazy(() => import('./pages/MyPage'))
 const RankingPage = lazy(() => import('./pages/RankingPage'))
 const FocusRoomPage = lazy(() => import('./pages/FocusRoomPage'))
 const StudyRoomPage = lazy(() => import('./pages/StudyRoomPage'))
+const TogetherPage = lazy(() => import('./pages/TogetherPage'))
 
 function RouteError() {
   const error = useRouteError()
@@ -72,6 +73,7 @@ export const router = createBrowserRouter([
           { path: '/studies/new', element: <StudyFormPage /> },
           { path: '/studies/:studyId/edit', element: <StudyFormPage /> },
           { path: '/studies/:studyId/room', element: <StudyRoomPage /> },
+          { path: '/studies/:studyId/together', element: <TogetherPage /> },
           { path: '/studies/:studyId/posts/new', element: <PostFormPage /> },
           { path: '/posts/:postId', element: <PostDetailPage /> },
           { path: '/posts/:postId/edit', element: <PostFormPage /> },

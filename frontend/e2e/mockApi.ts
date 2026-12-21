@@ -16,6 +16,19 @@ export async function mockApi(page: Page, options: { termsAgreed?: boolean; admi
     questions: [{ id: 61, seq: 1, type: 'MULTIPLE_CHOICE', question: '동시에 실행되는 트랜잭션이 서로 끼어들지 못하게 하는 성질은?', choices: ['원자성', '일관성', '격리성', '지속성'] }],
   }
   // 스터디 7에 김코딩이 공유한 문제집
+  // 함께 집중 (스터디 7): 열공러가 먼저 방에 있다. 시각은 브라우저의 (가짜) 시계로 맞춘다
+  const together = { session: null as null | Record<string, unknown>, away: false }
+  const togetherState = async () => {
+    const now = await page.evaluate(() => Date.now())
+    return {
+      session: together.session,
+      participants: [
+        { memberId: 3, nickname: '열공러', away: false, joinedAt: now - 60_000 },
+        { memberId: 1, nickname: '테스터', away: together.away, joinedAt: now - 1000 },
+      ],
+      serverTime: now,
+    }
+  }
   let sharedSolved = false
   let guide: unknown = null
   let plan: unknown = null
@@ -484,6 +497,33 @@ export async function mockApi(page: Page, options: { termsAgreed?: boolean; admi
       const me = { rank: study ? 2 : 4, memberId: 1, nickname: '테스터', xp: 125, me: true }
       return json(route, 200, { start: '2026-12-21', end: '2026-12-27', scope: study ? 'STUDY' : 'GLOBAL', players: study ? 2 : 37, top, me })
     }
+    if (path === '/studies/7/together/stream') {
+      return route.fulfill({
+        status: 200,
+        headers: { 'Content-Type': 'text/event-stream' },
+        body: `event: state\ndata: ${JSON.stringify(await togetherState())}\n\n`,
+      })
+    }
+    if (path === '/studies/7/together/away' && method === 'PUT') {
+      together.away = (route.request().postDataJSON() as { away: boolean }).away
+      return route.fulfill({ status: 204 })
+    }
+    if (path === '/studies/7/together' && method === 'POST') {
+      const body = route.request().postDataJSON() as { focusMinutes: number; breakMinutes: number; rounds: number }
+      const now = await page.evaluate(() => Date.now())
+      const total = (body.focusMinutes * body.rounds + body.breakMinutes * (body.rounds - 1)) * 60_000
+      together.session = {
+        id: 5, hostId: 1, hostNickname: '테스터', ...body, startedAt: now, endsAt: now + total,
+        phase: 'FOCUS', round: 1, phaseEndsAt: now + body.focusMinutes * 60_000,
+      }
+      return json(route, 201, await togetherState())
+    }
+    if (path === '/studies/7/together' && method === 'DELETE') {
+      together.session = null
+      return json(route, 200, await togetherState())
+    }
+    if (path === '/studies/7/together') return json(route, 200, await togetherState())
+    if (path === '/study-logs' && method === 'POST') return json(route, 201, { id: 900 })
     if (path === '/studies/7/challenges' && method === 'POST') {
       const body = route.request().postDataJSON() as { title: string; metric: string; target: number; days: number }
       const c = {

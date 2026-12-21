@@ -84,6 +84,11 @@ public enum ErrorCode {
     TOO_MANY_CHALLENGES(HttpStatus.CONFLICT, "진행 중인 챌린지는 스터디당 3개까지예요."),
     NOT_CHALLENGE_OWNER(HttpStatus.FORBIDDEN, "만든 사람이나 스터디장만 챌린지를 지울 수 있어요."),
 
+    // 함께 집중
+    TOGETHER_ALREADY_RUNNING(HttpStatus.CONFLICT, "이미 함께 집중이 진행 중이에요. 들어가서 같이 해요!"),
+    TOGETHER_NOT_RUNNING(HttpStatus.NOT_FOUND, "진행 중인 함께 집중이 없어요."),
+    NOT_TOGETHER_HOST(HttpStatus.FORBIDDEN, "시작한 사람이나 스터디장만 멈출 수 있어요."),
+
     // AI 코치
     COACH_DAILY_LIMIT(HttpStatus.TOO_MANY_REQUESTS, "오늘은 리포트를 더 만들 수 없어요. 내일 다시 시도해주세요."),
     COACH_NOT_ENOUGH_DATA(HttpStatus.BAD_REQUEST, "최근 7일 학습 기록이 있어야 리포트를 만들 수 있어요.");

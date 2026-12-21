@@ -11,6 +11,7 @@ import com.studyon.notification.service.NotificationEvents.ChallengeStarted;
 import com.studyon.notification.service.NotificationEvents.GoalAchieved;
 import com.studyon.notification.service.NotificationEvents.PostCreated;
 import com.studyon.notification.service.NotificationEvents.QuizShared;
+import com.studyon.notification.service.NotificationEvents.TogetherStarted;
 import com.studyon.notification.service.NotificationEvents.StudyJoined;
 import com.studyon.notification.service.NotificationEvents.SystemAlert;
 import com.studyon.notification.service.NotificationEvents.WeeklyReportReady;
@@ -114,6 +115,21 @@ public class NotificationService {
                         "[" + e.studyName() + "] 함께 풀 문제집: " + e.quizTitle(),
                         e.sharerNickname() + "님이 " + e.questionCount() + "문제를 공유했어요. 첫 도전 점수로 순위가 매겨져요!",
                         "/quizzes/" + e.quizId() + "?study=" + e.studyId(), now))
+                .toList();
+        store(notifications);
+    }
+
+    /** 함께 집중 시작: 시작한 사람과 이미 방에 있는 사람을 뺀 스터디원에게 */
+    @EventListener
+    public void on(TogetherStarted e) {
+        LocalDateTime now = LocalDateTime.now(clock);
+        String plan = e.rounds() > 1 ? e.focusMinutes() + "분 × " + e.rounds() + "라운드" : e.focusMinutes() + "분";
+        List<Notification> notifications = studyMemberRepository.findByStudyIdOrderByJoinedAtAsc(e.studyId()).stream()
+                .map(sm -> sm.getMember().getId())
+                .filter(id -> !id.equals(e.hostId()) && !e.alreadyHere().contains(id))
+                .map(id -> new Notification(id, NotificationType.TOGETHER, "[" + e.studyName() + "] 함께 집중 시작 ⏱",
+                        e.hostNickname() + "님이 " + plan + " 집중을 시작했어요. 지금 들어오면 같이 해요!",
+                        "/studies/" + e.studyId() + "/together", now))
                 .toList();
         store(notifications);
     }

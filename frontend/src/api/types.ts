@@ -223,7 +223,7 @@ export interface RecommendedStudy {
 
 // ── 알림 / 접속 ───────────────────────────────────────
 
-export type NotificationType = 'STUDY_JOINED' | 'NEW_POST' | 'GOAL_ACHIEVED' | 'STREAK' | 'QUIZ_SHARED' | 'BADGE' | 'CHALLENGE' | 'WEEKLY_REPORT' | 'SYSTEM_ALERT'
+export type NotificationType = 'STUDY_JOINED' | 'NEW_POST' | 'GOAL_ACHIEVED' | 'STREAK' | 'QUIZ_SHARED' | 'BADGE' | 'CHALLENGE' | 'WEEKLY_REPORT' | 'SYSTEM_ALERT' | 'TOGETHER'
 
 export interface AppNotification {
   id: number
@@ -819,4 +819,35 @@ export interface SystemSnapshot {
   caches: { name: string; hits: number; misses: number; hitPercent: number | null }[]
   ai: Record<string, number>
   logins: Record<string, number>
+}
+
+// ── 함께 집중 (시각은 모두 epoch 밀리초) ──────────────────
+
+export type TogetherPhaseKind = 'FOCUS' | 'BREAK' | 'DONE'
+
+export interface TogetherSession {
+  id: number
+  hostId: number
+  hostNickname: string
+  focusMinutes: number
+  breakMinutes: number
+  rounds: number
+  startedAt: number
+  endsAt: number
+  phase: TogetherPhaseKind
+  round: number
+  phaseEndsAt: number
+}
+
+export interface TogetherParticipant {
+  memberId: number
+  nickname: string
+  away: boolean
+  joinedAt: number
+}
+
+export interface TogetherState {
+  session: TogetherSession | null
+  participants: TogetherParticipant[]
+  serverTime: number
 }
