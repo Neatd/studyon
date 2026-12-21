@@ -23,6 +23,7 @@ public final class QuizParser {
     static final int MAX_CHOICE = 150;
     static final int MAX_SHORT_ANSWER = 50;
     static final int MAX_EXPLANATION = 800;
+    static final int MAX_CONCEPT = 30;
 
     private QuizParser() {
     }
@@ -48,7 +49,7 @@ public final class QuizParser {
         return out;
     }
 
-    static GeneratedQuestion parseOne(Map<?, ?> q, int sourceCount) {
+    public static GeneratedQuestion parseOne(Map<?, ?> q, int sourceCount) {
         QuestionType type = typeOf(text(q.get("type")));
         String question = text(q.get("question"));
         String answer = text(q.get("answer"));
@@ -63,6 +64,7 @@ public final class QuizParser {
         if (source < 1 || source > sourceCount) {
             source = 0;
         }
+        String concept = concept(text(q.get("concept")));
 
         switch (type) {
             case MULTIPLE_CHOICE -> {
@@ -74,22 +76,34 @@ public final class QuizParser {
                 if (matched == null) {
                     return null;
                 }
-                return new GeneratedQuestion(type, question, choices, matched, explanation, source);
+                return new GeneratedQuestion(type, question, choices, matched, explanation, source, concept);
             }
             case TRUE_FALSE -> {
                 String ox = toOx(answer);
-                return ox == null ? null : new GeneratedQuestion(type, question, List.of("O", "X"), ox, explanation, source);
+                return ox == null ? null : new GeneratedQuestion(type, question, List.of("O", "X"), ox, explanation, source, concept);
             }
             case SHORT_ANSWER -> {
                 if (answer.length() > MAX_SHORT_ANSWER) {
                     return null;
                 }
-                return new GeneratedQuestion(type, question, List.of(), answer, explanation, source);
+                return new GeneratedQuestion(type, question, List.of(), answer, explanation, source, concept);
             }
             default -> {
                 return null;
             }
         }
+    }
+
+    /** 개념 이름: 30자 안, 문장 부호로 끝나는 문장형은 받지 않는다 */
+    public static String concept(String raw) {
+        if (raw == null) {
+            return null;
+        }
+        String c = raw.replaceAll("\\s+", " ").strip();
+        if (c.isEmpty() || c.length() > MAX_CONCEPT || c.endsWith(".") || c.endsWith("?")) {
+            return null;
+        }
+        return c;
     }
 
     private static List<String> choices(Object raw) {

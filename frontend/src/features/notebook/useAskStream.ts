@@ -22,7 +22,7 @@ export function useAskStream(notebookId: number) {
   const abortRef = useRef<AbortController | null>(null)
 
   const ask = useCallback(
-    async (question: string) => {
+    async (question: string, tutor = false) => {
       if (abortRef.current) return
       const controller = new AbortController()
       abortRef.current = controller
@@ -45,7 +45,7 @@ export function useAskStream(notebookId: number) {
             Accept: 'text/event-stream, application/problem+json',
             ...(token ? { Authorization: `Bearer ${token}` } : {}),
           },
-          body: JSON.stringify({ question }),
+          body: JSON.stringify({ question, tutor }),
         })
 
       try {

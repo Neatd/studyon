@@ -385,6 +385,8 @@ export interface NotebookChatMessage {
   citations: Citation[]
   generatedBy: GeneratedBy | null
   createdAt: string
+  /** TUTOR: 튜터 모드 답변 */
+  mode?: 'TUTOR' | null
 }
 
 export interface ChunkView {
@@ -515,6 +517,43 @@ export interface QuestionResult {
   correct: boolean
   explanation: string | null
   source: { chunkId: number; sourceTitle: string; page: string; excerpt: string } | null
+}
+
+/** 왜 틀렸을까? (오답 원인 분석) */
+export interface PracticeQuestion {
+  type: QuestionType
+  question: string
+  choices: string[]
+  answer: string
+  explanation: string | null
+}
+
+export interface AnswerFeedback {
+  diagnosis: string
+  explanation: string | null
+  tip: string | null
+  practice: PracticeQuestion | null
+  generatedBy: GeneratedBy
+}
+
+export type MasteryLevel = 'WEAK' | 'LEARNING' | 'MASTERED'
+
+export interface ConceptMastery {
+  concept: string
+  percent: number
+  level: MasteryLevel
+  observations: number
+  correct: number
+  lastSeen: string
+}
+
+export interface NotebookMastery {
+  concepts: ConceptMastery[]
+  /** 약점 집중 문제집 주제 (가장 약한 3개) */
+  weakest: string[]
+  mastered: number
+  learning: number
+  weak: number
 }
 
 export interface AttemptResult {

@@ -29,6 +29,7 @@
 | 👥 스터디 진행 현황 | 스터디장이 정한 1인 주간 목표, 멤버별 이번 주 공부 시간·달성률·지금 공부 중 |
 | 📲 **웹 푸시 알림** | 앱을 닫아도 휴대폰·PC 로 스터디 소식·공유된 문제집·목표 달성 알림, 저녁 9시 "연속 기록이 끊기기 전" 리마인더. 암호화(RFC 8291)와 VAPID 서명(RFC 8292)을 **라이브러리 없이 JDK 만으로** 구현하고 RFC 예제로 검증, 구독 주소는 실제 푸시 서비스만 허용(SSRF 방지), VAPID 키는 서버가 자동 생성·보관 |
 | 🗓️ **AI 학습 플래너** | 시험 D-day · 최근 2주 과목별 공부 시간 · 하루 목표 · 복습 카드로 **7일 계획을 25분 단위로** 자동 배분 (가까운 시험 우선, 덜 한 과목 먼저, 과목 섞기, 시험 단계별 할 일). 뼈대는 규칙으로 정하고 AI 는 할 일 문구만 다듬음. 오늘 블록은 실제 공부 기록으로 진행률 표시, ▶ 시작으로 그 과목 집중 모드 |
+| 🎓 **AI 튜터** | ① 튜터 모드: 답 대신 질문으로 스스로 떠올리게 이끌고 다음 답을 채점(AI 없이는 근거 문장 빈칸으로) ② "왜 틀렸을까?": 헷갈린 지점·정답 이유·구분 요령·같은 개념 새 연습 문제(한 번 만들면 저장) ③ 개념별 숙련도: 문제마다 개념을 붙이고 풀이·복습 결과를 최근일수록 크게 반영해 숙련/익히는 중/약점으로, 약한 개념 3개로 약점 집중 문제집 |
 | 🏆 **함께 푸는 문제집** | AI 노트북에서 만든 문제집을 스터디에 공유 → 스터디원에게 알림, **첫 도전 점수로 순위**(다시 풀면 최고 점수로 표시), 직접 푼 사람에게만 "많이 틀린 문제" 정답률 공개 |
 | 🧭 온보딩 · 추천 · 초대 | 가입 직후 3단계 온보딩, 관심 분야 + 최근 활동량 기반 스터디 추천(추천 이유 표시), 초대 링크(코드 재발급) |
 | 🔔 알림 · 접속 현황 | 스터디 가입·새 글·목표 달성·연속 학습 알림, "지금 N명 공부 중" |
@@ -371,6 +372,8 @@ erDiagram
 | GET · POST | `/api/push/config` · `/subscriptions` · `/subscriptions/remove` · `/test` | 푸시 공개키·구독 기기 수 / 이 브라우저 구독·해제 / 테스트 알림 | ✅ |
 | GET · POST | `/api/planner` | 내 7일 학습 계획(오늘 진행률 포함) / 새로 짜기 | ✅ |
 | GET · POST | `/api/notebooks/{id}/messages` · `/chunks/{chunkId}` | 자료에 질문하기(출처 포함) / 인용 원문 | ✅ |
+| POST | `/api/quizzes/{id}/attempts/{attemptId}/questions/{questionId}/feedback` | 왜 틀렸을까? (오답 원인 분석 + 연습 문제) | ✅ |
+| GET | `/api/notebooks/{id}/mastery` | 개념별 숙련도와 약한 개념 | ✅ |
 | POST | `/api/notebooks/{id}/messages/stream` | 자료에 질문하기 — SSE 스트리밍 (`delta` 조각 → `done` 최종 답변) | ✅ |
 | GET · POST | `/api/notebooks/{id}/guide` · `/quizzes` · `/flashcards` | 학습 가이드 / 문제집 / 카드 만들기 | ✅ |
 | GET · POST | `/api/quizzes/{id}` · `/attempts` | 문제 풀기 / 채점·해설 (틀리면 오답 카드). 공유된 스터디의 멤버도 가능 | ✅ |
@@ -435,9 +438,9 @@ docker compose up --build
 ### 테스트
 
 ```bash
-(cd backend && ./gradlew test)     # 통합(MockMvc + H2 + Flyway) + 단위 + Testcontainers(MySQL, Docker 필요) — 112개
+(cd backend && ./gradlew test)     # 통합(MockMvc + H2 + Flyway) + 단위 + Testcontainers(MySQL, Docker 필요) — 118개
 (cd backend && ./gradlew perfTest) # 대용량 성능 측정 (MySQL 에 기록 60만 건, Docker 필요) → build/perf/RESULTS.md
-(cd frontend && npm test)          # 자세 판정 규칙 등 단위 테스트 — 36개 · E2E 18개
+(cd frontend && npm test)          # 자세 판정 규칙 등 단위 테스트 — 36개 · E2E 19개
 (cd frontend && npm run test:e2e)  # Playwright E2E (프로덕션 빌드 + API mock) — 15개
 ```
 

@@ -75,8 +75,9 @@ public class QuizService {
             5. 단답형(SHORT_ANSWER)은 정답을 짧은 낱말로, 같은 뜻의 다른 표현은 | 로 구분 (예: "정규화|normalization").
             6. explanation 에는 왜 정답인지, 오답이 왜 틀렸는지 1~3문장. source 에는 근거가 된 조각 번호.
             7. 같은 내용을 두 번 묻지 말고, 자료 전체에서 고르게 출제해.
+            8. concept 에는 이 문제가 묻는 핵심 개념을 15자 안의 명사로 (예: "2단계 잠금 규약"). 같은 개념은 같은 이름으로.
             JSON 으로만 답해:
-            {"title": "문제집 제목", "questions": [{"type": "MULTIPLE_CHOICE", "question": "...", "choices": ["...", "...", "...", "..."], "answer": "...", "explanation": "...", "source": 1}]}
+            {"title": "문제집 제목", "questions": [{"type": "MULTIPLE_CHOICE", "question": "...", "choices": ["...", "...", "...", "..."], "answer": "...", "explanation": "...", "source": 1, "concept": "..."}]}
             """;
 
     private final NotebookAccess access;
@@ -116,7 +117,8 @@ public class QuizService {
         int seq = 1;
         for (GeneratedQuestion q : generated.questions()) {
             Long chunkId = q.sourceNumber() > 0 ? passages.chunks().get(q.sourceNumber() - 1).getId() : null;
-            saved.add(new QuizQuestion(quiz.getId(), seq++, q.type(), q.question(), q.choices(), q.answer(), q.explanation(), chunkId));
+            saved.add(new QuizQuestion(quiz.getId(), seq++, q.type(), q.question(), q.choices(), q.answer(), q.explanation(), chunkId,
+                    q.concept()));
         }
         questionRepository.saveAll(saved);
         meterRegistry.counter("studyon.quiz.generated", "by", generatedBy).increment();
@@ -150,7 +152,7 @@ public class QuizService {
         List<String> texts = passages.chunks().stream().map(SourceChunk::getContent).toList();
         List<GeneratedQuestion> questions = OfflineKit.clozeQuestions(texts, count, passages.chunks().getFirst().getId()).stream()
                 .map(c -> new GeneratedQuestion(QuestionType.MULTIPLE_CHOICE, c.question(), c.choices(), c.answer(),
-                        c.explanation(), c.chunkIndex() + 1))
+                        c.explanation(), c.chunkIndex() + 1, QuizParser.concept(c.answer()))) // 빈칸 문제의 정답 낱말이 곧 개념
                 .toList();
         return new Generated(null, questions);
     }
@@ -292,6 +294,10 @@ public class QuizService {
     }
 
     /** 만든 사람이거나, 이 문제집이 공유된 스터디의 멤버 */
+    public Quiz requireViewable(Long memberId, Long quizId) {
+        return viewable(memberId, quizId);
+    }
+
     private Quiz viewable(Long memberId, Long quizId) {
         return quizRepository.findById(quizId)
                 .filter(q -> q.getMemberId().equals(memberId) || studyQuizRepository.isSharedTo(quizId, memberId))

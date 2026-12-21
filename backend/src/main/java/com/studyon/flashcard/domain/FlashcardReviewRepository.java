@@ -9,6 +9,8 @@ import java.time.LocalDateTime;
 
 public interface FlashcardReviewRepository extends JpaRepository<FlashcardReview, Long> {
 
+    java.util.List<FlashcardReview> findByCardIdIn(java.util.Collection<Long> cardIds);
+
     long countByMemberIdAndReviewedAtGreaterThanEqual(Long memberId, LocalDateTime from);
 
     long countByMemberIdAndReviewedAtGreaterThanEqualAndGradeNot(Long memberId, LocalDateTime from, ReviewGrade grade);

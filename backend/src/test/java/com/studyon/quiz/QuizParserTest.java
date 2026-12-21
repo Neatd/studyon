@@ -55,4 +55,15 @@ class QuizParserTest {
         assertThat(AnswerChecker.isCorrect(QuestionType.MULTIPLE_CHOICE, "확장성", "원자성")).isFalse();
         assertThat(AnswerChecker.isCorrect(QuestionType.MULTIPLE_CHOICE, "확장성", null)).isFalse();
     }
+
+    @Test
+    void 개념_이름은_짧은_명사만_받는다() {
+        assertThat(QuizParser.concept("  2단계   잠금 규약 ")).isEqualTo("2단계 잠금 규약");
+        assertThat(QuizParser.concept("이 문제는 트랜잭션의 성질을 묻는 문제입니다.")).isNull(); // 문장
+        assertThat(QuizParser.concept("가".repeat(31))).isNull();
+        assertThat(QuizParser.concept(null)).isNull();
+        java.util.Map<String, Object> q = java.util.Map.of("type", "TRUE_FALSE", "question", "인덱스는 쓰기를 빠르게 한다.",
+                "answer", "X", "concept", "인덱스");
+        assertThat(QuizParser.parseOne(q, 3).concept()).isEqualTo("인덱스");
+    }
 }

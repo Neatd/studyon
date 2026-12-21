@@ -47,10 +47,15 @@ public final class NotebookDtos {
     public record Citation(int index, Long chunkId, Long sourceId, String sourceTitle, String page, String excerpt) {
     }
 
+    /** mode: TUTOR 면 튜터 모드 답변 (null 은 일반 답변) */
     public record ChatMessage(Long id, String role, String content, List<Citation> citations, String generatedBy,
-                              LocalDateTime createdAt) {
+                              LocalDateTime createdAt, String mode) {
     }
 
-    public record AskRequest(@NotBlank @Size(max = 1000) String question) {
+    /** tutor: 튜터 모드 — 바로 답하지 않고 질문으로 스스로 떠올리게 이끈다 */
+    public record AskRequest(@NotBlank @Size(max = 1000) String question, Boolean tutor) {
+        public boolean tutorMode() {
+            return Boolean.TRUE.equals(tutor);
+        }
     }
 }

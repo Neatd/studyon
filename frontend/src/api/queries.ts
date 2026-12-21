@@ -15,6 +15,7 @@ import type {
   Member,
   NotebookChatMessage,
   NotebookDetail,
+  NotebookMastery,
   NotebookSummary,
   Page,
   PostDetail,
@@ -77,6 +78,7 @@ export const keys = {
   quiz: (id: number) => ['quizzes', id] as const,
   quizShares: (id: number) => ['quizzes', id, 'shares'] as const,
   planner: ['planner'] as const,
+  notebookMastery: (id: number) => ['notebooks', id, 'mastery'] as const,
   studyQuizzes: (studyId: number) => ['studies', studyId, 'quizzes'] as const,
   quizLeaderboard: (studyId: number, quizId: number) => ['studies', studyId, 'quizzes', quizId, 'leaderboard'] as const,
   dueCards: (notebookId?: number) => ['flashcards', 'due', notebookId ?? 'all'] as const,
@@ -305,6 +307,12 @@ export const quizQuery = (id: number) =>
   queryOptions({
     queryKey: keys.quiz(id),
     queryFn: async () => (await api.get<QuizView>(`/quizzes/${id}`)).data,
+  })
+
+export const notebookMasteryQuery = (notebookId: number) =>
+  queryOptions({
+    queryKey: keys.notebookMastery(notebookId),
+    queryFn: async () => (await api.get<NotebookMastery>(`/notebooks/${notebookId}/mastery`)).data,
   })
 
 export const plannerQuery = queryOptions({

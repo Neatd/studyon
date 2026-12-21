@@ -12,9 +12,10 @@ import { formatDate } from '@/lib/format'
 import { ShareQuizPanel } from '@/features/studyquiz/ShareQuizPanel'
 import { AudioSummary } from './AudioSummary'
 import { GeneratedBadge } from './GeneratedBadge'
+import { MasteryTab } from './MasteryTab'
 import { MindMapView } from './MindMapView'
 
-type Tab = 'guide' | 'quiz' | 'cards'
+type Tab = 'guide' | 'quiz' | 'cards' | 'mastery'
 
 /** 스튜디오: 자료로 학습 가이드 · 문제집 · 암기 카드 만들기 */
 export function StudioPanel({ notebook, onAsk }: { notebook: NotebookDetail; onAsk: (q: string) => void }) {
@@ -25,9 +26,10 @@ export function StudioPanel({ notebook, onAsk }: { notebook: NotebookDetail; onA
       <div className="flex gap-1 rounded-xl bg-slate-100 p-1">
         {(
           [
-            ['guide', '📑 학습 가이드'],
+            ['guide', '📑 가이드'],
             ['quiz', '📝 문제집'],
             ['cards', '🃏 카드'],
+            ['mastery', '🎯 숙련도'],
           ] as const
         ).map(([key, label]) => (
           <button
@@ -46,6 +48,8 @@ export function StudioPanel({ notebook, onAsk }: { notebook: NotebookDetail; onA
         <GuideTab notebookId={notebook.id} title={notebook.title} onAsk={onAsk} />
       ) : tab === 'quiz' ? (
         <QuizTab notebookId={notebook.id} />
+      ) : tab === 'mastery' ? (
+        <MasteryTab notebookId={notebook.id} />
       ) : (
         <CardsTab notebookId={notebook.id} />
       )}

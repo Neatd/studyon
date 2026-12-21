@@ -532,6 +532,11 @@ export function useReviewCard() {
   return useMutation({
     mutationFn: async ({ id, grade }: { id: number; grade: ReviewGrade }) =>
       (await api.post<Flashcard>(`/flashcards/${id}/review`, { grade })).data,
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: keys.cardStats }),
+    onSuccess: () =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: keys.cardStats }),
+        // 오답 카드 복습은 개념 숙련도에도 반영된다
+        queryClient.invalidateQueries({ predicate: (q) => q.queryKey[0] === 'notebooks' && q.queryKey[2] === 'mastery' }),
+      ]),
   })
 }

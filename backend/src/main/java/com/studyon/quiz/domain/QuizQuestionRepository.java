@@ -12,6 +12,8 @@ public interface QuizQuestionRepository extends JpaRepository<QuizQuestion, Long
 
     List<QuizQuestion> findByQuizIdOrderBySeqAsc(Long quizId);
 
+    List<QuizQuestion> findByQuizIdIn(java.util.Collection<Long> quizIds);
+
     @Modifying(clearAutomatically = true, flushAutomatically = true)
     @Query("delete from QuizQuestion q where q.quizId in :quizIds")
     void deleteByQuizIds(@Param("quizIds") Collection<Long> quizIds);

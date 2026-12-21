@@ -124,7 +124,7 @@ public class NotebookController {
     @Operation(summary = "자료에 질문하기", description = "관련 조각을 찾아 자료에 근거해 답하고 [번호]로 출처를 단다. AI 를 못 쓰면 관련 구절을 보여준다")
     @PostMapping("/{id}/messages")
     public ChatMessage ask(@LoginMember Long memberId, @PathVariable Long id, @Valid @RequestBody AskRequest request) {
-        return chatService.ask(memberId, id, request.question());
+        return chatService.ask(memberId, id, request.question(), request.tutorMode());
     }
 
     @Operation(summary = "자료에 질문하기 (스트리밍)", description = """
@@ -140,7 +140,7 @@ public class NotebookController {
         SseEmitter emitter = new SseEmitter(STREAM_TIMEOUT.toMillis());
         streamExecutor.execute(() -> {
             try {
-                chatService.askStream(memberId, id, request.question(), new ChatSink() {
+                chatService.askStream(memberId, id, request.question(), request.tutorMode(), new ChatSink() {
                     @Override
                     public boolean delta(String text) {
                         return send(emitter, "delta", Map.of("t", text));

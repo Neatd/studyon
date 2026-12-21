@@ -53,8 +53,13 @@ public class QuizQuestion {
     @Column(name = "chunk_id")
     private Long chunkId;
 
+    /** 이 문제가 묻는 핵심 개념 (예전 문제는 null) */
+    @Column(length = 60)
+    private String concept;
+
     public QuizQuestion(Long quizId, int seq, QuestionType type, String question, List<String> choices,
-                        String answer, String explanation, Long chunkId) {
+                        String answer, String explanation, Long chunkId, String concept) {
+        this.concept = concept;
         this.quizId = quizId;
         this.seq = seq;
         this.type = type;
@@ -68,6 +73,15 @@ public class QuizQuestion {
 
     public List<String> choiceList() {
         return choices == null ? List.of() : Arrays.asList(choices.split(SEP));
+    }
+
+    /** 개념별 숙련도용 개념 이름: 없으면 짧은 정답(빈칸·단답형의 낱말)을 개념으로 본다, 그것도 아니면 null */
+    public String conceptOrFallback() {
+        if (concept != null && !concept.isBlank()) {
+            return concept;
+        }
+        String a = displayAnswer();
+        return type != QuestionType.TRUE_FALSE && a.length() <= 15 ? a : null;
     }
 
     /** 화면에 보여줄 대표 정답 (단답형의 다른 표현은 숨김) */

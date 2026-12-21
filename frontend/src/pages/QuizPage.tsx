@@ -9,6 +9,7 @@ import { quizQuery } from '@/api/queries'
 import type { AttemptResult, QuizQuestion } from '@/api/types'
 import { Button, Card, EmptyState, Input, LinkButton, PageLoader } from '@/components/ui'
 import { GeneratedBadge } from '@/features/notebook/GeneratedBadge'
+import { WrongAnswerFeedback } from '@/features/notebook/WrongAnswerFeedback'
 import { QuizLeaderboardCard } from '@/features/studyquiz/QuizLeaderboardCard'
 
 const DIFFICULTY = { EASY: '쉬움', NORMAL: '보통', HARD: '어려움' } as const
@@ -104,6 +105,7 @@ export default function QuizPage() {
                 )}
               </p>
               {r.explanation && <p className="rounded-lg bg-slate-50 px-3 py-2 text-sm text-slate-600">💡 {r.explanation}</p>}
+              {!r.correct && <WrongAnswerFeedback quizId={quiz.id} attemptId={result.attemptId} questionId={r.questionId} />}
               {r.source && (
                 <details className="text-xs text-slate-500">
                   <summary className="cursor-pointer">

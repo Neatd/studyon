@@ -320,3 +320,41 @@ test('알림 목록에서 푸시 알림 설정으로 가면 이 기기에서 켤
   await expect(page.getByRole('heading', { name: '📲 푸시 알림' })).toBeVisible()
   await expect(page.getByRole('button', { name: '이 기기에서 켜기' })).toBeEnabled()
 })
+
+test('AI 튜터: 튜터 모드로 묻고, 숙련도에서 약점 문제집을 만들고, 틀린 이유와 연습 문제를 본다', async ({ page }) => {
+  await mockApi(page)
+  await loginAs(page)
+  await page.getByRole('link', { name: 'AI 노트북' }).first().click()
+  await page.getByLabel('노트북 이름').fill('데이터베이스')
+  await page.getByRole('button', { name: '만들기' }).click()
+  await page.getByRole('button', { name: '텍스트 붙여 넣기' }).click()
+  await page.getByLabel('자료 이름').fill('DB 요약')
+  await page.getByLabel('자료 내용').fill('인덱스는 검색 속도를 높이기 위한 자료구조로 주로 B-Tree 를 사용한다.')
+  await page.getByRole('button', { name: '자료 추가' }).click()
+
+  // 튜터 모드: 답 대신 질문으로
+  await page.getByRole('switch', { name: /튜터 모드/ }).click()
+  await expect(page.getByRole('switch', { name: /튜터 모드/ })).toHaveAttribute('aria-checked', 'true')
+  await page.getByLabel('질문').fill('인덱스는 왜 쓰나요?')
+  await page.getByLabel('질문').press('Enter')
+  await expect(page.getByText(/떠올려 볼까요/)).toBeVisible()
+  await expect(page.getByText('🎓 튜터', { exact: true })).toBeVisible()
+
+  // 숙련도 → 약점 집중 문제집 (약한 개념이 주제로)
+  await page.getByRole('button', { name: '🎯 숙련도' }).click()
+  await expect(page.getByText('가장 약한 개념:')).toContainText('격리성 · 인덱스')
+  const created = page.waitForRequest((r) => r.url().endsWith('/notebooks/21/quizzes') && r.method() === 'POST')
+  await page.getByRole('button', { name: /약점 집중 문제집 만들기/ }).click()
+  expect((await created).postDataJSON().focus).toBe('격리성, 인덱스')
+  await expect(page).toHaveURL(/\/quizzes\/51$/)
+
+  // 틀리고 → 왜 틀렸을까? → 같은 개념 연습 문제
+  await page.getByText('원자성').click()
+  await page.getByRole('button', { name: '채점하기' }).click()
+  await page.getByRole('button', { name: '🔍 왜 틀렸을까?' }).click()
+  const analysis = page.getByLabel('오답 분석')
+  await expect(analysis).toContainText('헷갈리기 쉬워요')
+  await expect(analysis).toContainText('"동시에" 가 나오면 격리성')
+  await analysis.getByRole('button', { name: 'X', exact: true }).click()
+  await expect(analysis).toContainText('맞았어요!')
+})

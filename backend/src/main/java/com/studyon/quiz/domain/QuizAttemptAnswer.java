@@ -32,10 +32,18 @@ public class QuizAttemptAnswer {
     @Column(nullable = false)
     private boolean correct;
 
+    /** 오답 원인 분석 결과 (FeedbackCodec 형식, 한 번 만들면 다시 쓰기) */
+    @Column(columnDefinition = "TEXT")
+    private String feedback;
+
     public QuizAttemptAnswer(Long attemptId, Long questionId, String answer, boolean correct) {
         this.attemptId = attemptId;
         this.questionId = questionId;
         this.answer = answer;
         this.correct = correct;
+    }
+
+    public void saveFeedback(String encoded) {
+        this.feedback = encoded;
     }
 }

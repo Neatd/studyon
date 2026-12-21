@@ -26,6 +26,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -66,6 +67,34 @@ class NotebookApiTest extends IntegrationTest {
                 .andExpect(jsonPath("$[1].citations[0].chunkId").value(chunkId.intValue()));
         mockMvc.perform(get("/api/notebooks/" + notebookId + "/chunks/" + chunkId).header("Authorization", bearer))
                 .andExpect(jsonPath("$.content").value(containsString("인덱스")));
+    }
+
+    @Test
+    void 튜터_모드는_답_대신_빈칸으로_먼저_떠올리게_하고_다음_말로_채점한다() throws Exception {
+        String bearer = bearerOf("nb-tutor@studyon.dev", "튜터");
+        long notebookId = createNotebook(bearer, "튜터");
+        addText(bearer, notebookId, "DB 요약 노트", NOTES).andExpect(status().isCreated());
+
+        mockMvc.perform(post("/api/notebooks/" + notebookId + "/messages").header("Authorization", bearer)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"question\":\"교착상태는 언제 생겨요?\",\"tutor\":true}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.mode").value("TUTOR"))
+                .andExpect(jsonPath("$.content").value(containsString("_____")))
+                .andExpect(jsonPath("$.tutorAnswer").doesNotExist()); // 정답은 보내지 않는다
+
+        mockMvc.perform(post("/api/notebooks/" + notebookId + "/messages").header("Authorization", bearer)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"question\":\"모르겠어요 정답 알려줘\",\"tutor\":true}"))
+                .andExpect(jsonPath("$.mode").value("TUTOR"))
+                .andExpect(jsonPath("$.content").value(containsString("정답은")));
+
+        // 일반 질문은 예전처럼 바로 답한다
+        mockMvc.perform(post("/api/notebooks/" + notebookId + "/messages").header("Authorization", bearer)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"question\":\"인덱스는 왜 쓰나요?\"}"))
+                .andExpect(jsonPath("$.mode").doesNotExist());
+        mockMvc.perform(get("/api/notebooks/" + notebookId + "/messages").header("Authorization", bearer))
+                .andExpect(jsonPath("$[1].mode").value("TUTOR"));
     }
 
     @Test
@@ -120,13 +149,38 @@ class NotebookApiTest extends IntegrationTest {
             answers.append(i == 0 ? "" : ",").append('"').append(questionIds.get(i)).append("\":\"모름\"");
         }
         answers.append("}}");
-        mockMvc.perform(post("/api/quizzes/" + quizId + "/attempts").header("Authorization", bearer)
+        String attempt = mockMvc.perform(post("/api/quizzes/" + quizId + "/attempts").header("Authorization", bearer)
                         .contentType(MediaType.APPLICATION_JSON).content(answers.toString()))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.score").value(0))
                 .andExpect(jsonPath("$.newFlashcards").value(3))
                 .andExpect(jsonPath("$.results[0].correctAnswer", notNullValue()))
-                .andExpect(jsonPath("$.results[0].source.sourceTitle").value("DB"));
+                .andExpect(jsonPath("$.results[0].source.sourceTitle").value("DB"))
+                .andReturn().getResponse().getContentAsString();
+        Number attemptId = JsonPath.read(attempt, "$.attemptId");
+
+        // 왜 틀렸을까?: 헷갈린 지점·근거·요령·같은 자료의 새 연습 문제 (AI 없이도), 두 번째는 저장된 결과
+        String feedbackUrl = "/api/quizzes/" + quizId + "/attempts/" + attemptId + "/questions/" + questionIds.getFirst() + "/feedback";
+        String first = mockMvc.perform(post(feedbackUrl).header("Authorization", bearer))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.generatedBy").value("OFFLINE"))
+                .andExpect(jsonPath("$.diagnosis").value(containsString("정답은")))
+                .andExpect(jsonPath("$.tip", notNullValue()))
+                .andExpect(jsonPath("$.practice.choices", hasSize(4)))
+                .andReturn().getResponse().getContentAsString();
+        mockMvc.perform(post(feedbackUrl).header("Authorization", bearer))
+                .andExpect(content().json(first));
+        // 남의 풀이는 볼 수 없다
+        mockMvc.perform(post(feedbackUrl).header("Authorization", bearerOf("nb-other-fb@studyon.dev", "남의풀이")))
+                .andExpect(status().isNotFound());
+
+        // 개념별 숙련도: 다 틀렸으니 모두 약점, 약점 3개가 약점 집중 문제집 주제
+        mockMvc.perform(get("/api/notebooks/" + notebookId + "/mastery").header("Authorization", bearer))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.concepts", hasSize(3)))
+                .andExpect(jsonPath("$.concepts[0].level").value("WEAK"))
+                .andExpect(jsonPath("$.weak").value(3))
+                .andExpect(jsonPath("$.weakest", hasSize(3)));
 
         mockMvc.perform(get("/api/notebooks/" + notebookId + "/quizzes").header("Authorization", bearer))
                 .andExpect(jsonPath("$[0].lastScore").value(0))

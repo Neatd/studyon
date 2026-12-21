@@ -23,6 +23,8 @@ public interface FlashcardRepository extends JpaRepository<Flashcard, Long> {
 
     List<Flashcard> findByMemberIdAndNotebookIdOrderByIdDesc(Long memberId, Long notebookId);
 
+    List<Flashcard> findByMemberIdAndSourceQuestionIdIn(Long memberId, java.util.Collection<Long> sourceQuestionIds);
+
     Optional<Flashcard> findByMemberIdAndSourceQuestionId(Long memberId, Long sourceQuestionId);
 
     Optional<Flashcard> findByIdAndMemberId(Long id, Long memberId);

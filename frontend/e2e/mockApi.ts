@@ -288,9 +288,13 @@ export async function mockApi(page: Page, options: { termsAgreed?: boolean; admi
     }
     if (path === '/notebooks/21/messages' && method === 'GET') return json(route, 200, nb.messages)
     if ((path === '/notebooks/21/messages' || path === '/notebooks/21/messages/stream') && method === 'POST') {
-      const { question } = route.request().postDataJSON() as { question: string }
+      const { question, tutor } = route.request().postDataJSON() as { question: string; tutor?: boolean }
       nb.messages.push({ id: nb.messages.length + 1, role: 'USER', content: question, citations: [], generatedBy: null, createdAt: '2026-12-13T09:02:00' })
-      const answer = {
+      const answer = tutor ? {
+        id: nb.messages.length + 1, role: 'AI', generatedBy: 'AI', createdAt: '2026-12-13T09:02:05', mode: 'TUTOR',
+        content: '좋은 질문이에요! 바로 답하기 전에, 책에서 원하는 쪽을 빨리 찾을 때 무엇을 보는지 떠올려 볼까요? [1]',
+        citations: [{ index: 1, chunkId: 41, sourceId: 31, sourceTitle: 'DB 요약', page: '', excerpt: '인덱스는 검색 속도를…' }],
+      } : {
         id: nb.messages.length + 1, role: 'AI', generatedBy: 'AI', createdAt: '2026-12-13T09:02:05',
         content: '인덱스는 검색 속도를 높이기 위한 자료구조예요 [1]. 대신 삽입·삭제 비용이 늘어요 [1].',
         citations: [{ index: 1, chunkId: 41, sourceId: 31, sourceTitle: 'DB 요약', page: '', excerpt: '인덱스는 검색 속도를…' }],
@@ -324,6 +328,25 @@ export async function mockApi(page: Page, options: { termsAgreed?: boolean; admi
     if (path === '/notebooks/21/flashcards' && method === 'GET') return json(route, 200, [])
     if (path === '/notebooks/21/quizzes' && method === 'POST') return json(route, 201, quiz)
     if (path === '/quizzes/51' && method === 'GET') return json(route, 200, quiz)
+    if (path === '/notebooks/21/mastery') {
+      return json(route, 200, {
+        concepts: [
+          { concept: '격리성', percent: 25, level: 'WEAK', observations: 2, correct: 0, lastSeen: '2026-12-13T09:05:00' },
+          { concept: '인덱스', percent: 75, level: 'LEARNING', observations: 1, correct: 1, lastSeen: '2026-12-13T09:05:00' },
+          { concept: '정규화', percent: 86, level: 'MASTERED', observations: 3, correct: 3, lastSeen: '2026-12-13T09:05:00' },
+        ],
+        weakest: ['격리성', '인덱스'], mastered: 1, learning: 1, weak: 1,
+      })
+    }
+    if (path === '/quizzes/51/attempts/71/questions/61/feedback' && method === 'POST') {
+      return json(route, 200, {
+        diagnosis: '원자성과 격리성은 둘 다 트랜잭션 성질이라 헷갈리기 쉬워요.',
+        explanation: '격리성은 동시에 실행되는 트랜잭션이 서로 끼어들지 못하게 하는 성질이에요.',
+        tip: '"동시에" 가 나오면 격리성, "전부 아니면 전무" 면 원자성',
+        practice: { type: 'TRUE_FALSE', question: '격리성은 트랜잭션이 전부 반영되거나 전혀 반영되지 않는 성질이다.', choices: ['O', 'X'], answer: 'X', explanation: '그건 원자성이에요.' },
+        generatedBy: 'AI',
+      })
+    }
     if (path === '/quizzes/51/attempts' && method === 'POST') {
       const { answers } = route.request().postDataJSON() as { answers: Record<string, string> }
       const correct = answers['61'] === '격리성'

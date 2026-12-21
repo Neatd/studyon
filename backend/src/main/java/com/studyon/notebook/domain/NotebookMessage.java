@@ -44,6 +44,21 @@ public class NotebookMessage {
     @Column(name = "created_at", nullable = false)
     private LocalDateTime createdAt;
 
+    /** TUTOR: 답 대신 질문으로 이끈 튜터 모드 답변 (일반 답변은 null) */
+    @Column(length = 10)
+    private String mode;
+
+    /** 오프라인 튜터가 낸 빈칸의 정답. 사용자에게 보내지 않고, 다음 답을 채점할 때만 쓴다 */
+    @Column(name = "tutor_answer", length = 100)
+    private String tutorAnswer;
+
+    public NotebookMessage(Long notebookId, String role, String content, String citations, String generatedBy, LocalDateTime createdAt,
+                           String mode, String tutorAnswer) {
+        this(notebookId, role, content, citations, generatedBy, createdAt);
+        this.mode = mode;
+        this.tutorAnswer = tutorAnswer;
+    }
+
     public NotebookMessage(Long notebookId, String role, String content, String citations, String generatedBy, LocalDateTime createdAt) {
         this.notebookId = notebookId;
         this.role = role;
