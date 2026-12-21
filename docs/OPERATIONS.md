@@ -7,7 +7,7 @@
 | 할 일 | 방법 |
 |---|---|
 | 운영자 지정 | `/opt/studyon/.env` 에 `ADMIN_EMAILS=내이메일` 을 추가하고 `docker compose -f docker-compose.prod.yml up -d backend` 를 실행해요. 그 이메일로 로그인하면 헤더에 **운영** 메뉴가 보여요. |
-| 약관 채우기 | `frontend/src/pages/legal/legalContent.ts` 의 `[운영자]`, `[연락처 이메일]` 을 채워요. 약관 내용을 바꾸면 `EFFECTIVE_DATE` 와 백엔드 `Terms.CURRENT_VERSION` 을 함께 올려요. 그러면 기존 회원에게 다시 동의를 받아요. |
+| 약관 | 운영자·연락처는 `frontend/src/pages/legal/legalContent.ts` 의 `OPERATOR`, `CONTACT` 에 있어요. 약관 내용을 바꾸면 `EFFECTIVE_DATE` 와 백엔드 `Terms.CURRENT_VERSION` 을 함께 올려요. 그러면 기존 회원에게 다시 동의를 받아요. |
 | 메일 켜기 (선택) | Gmail 앱 비밀번호로 0원에 쓸 수 있어요. 방법은 [EMAIL_AND_DOMAIN.md](EMAIL_AND_DOMAIN.md) 에 있어요. 메일을 켜지 않으면 비밀번호 재설정 링크가 서버 로그에만 남아요. |
 | 백업 켜기 | [DEPLOY_AWS.md](DEPLOY_AWS.md) 5장의 crontab 한 줄을 등록해요. 매일 04:30 에 백업하고 최근 7개를 보관해요. |
 | 데모 데이터 | 실제 사용자를 받을 때 `DEMO_DATA=false` 로 바꾸면 데모 계정과 스터디가 더는 새로 만들어지지 않아요. 이미 만들어진 데이터는 그대로 남아요. |

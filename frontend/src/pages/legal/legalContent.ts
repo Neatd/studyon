@@ -1,12 +1,11 @@
 /**
  * 약관 / 개인정보 처리방침 본문.
- * ⚠️ 일반적인 서비스 구성을 기준으로 작성한 템플릿입니다. 실제로 사용자를 받기 전에
- *    [운영자], [연락처] 를 채우고 내용을 직접 확인하세요. (법률 자문을 대신하지 않습니다)
+ * ⚠️ 일반적인 서비스 구성을 기준으로 작성한 템플릿입니다. 내용은 운영자가 직접 확인하세요. (법률 자문을 대신하지 않습니다)
  * 내용을 바꾸면 EFFECTIVE_DATE 와 백엔드 Terms.CURRENT_VERSION 을 함께 올리세요 → 기존 회원에게 재동의를 받습니다.
  */
 export const EFFECTIVE_DATE = '2026-12-14'
-export const OPERATOR = '[운영자]'
-export const CONTACT = '[연락처 이메일]'
+export const OPERATOR = 'Seyeon Park'
+export const CONTACT = 'wvstsy@gmail.com'
 
 export interface LegalSection {
   title: string
