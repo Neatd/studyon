@@ -1,12 +1,22 @@
 /// <reference types="vitest/config" />
 import tailwindcss from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
+import { readFileSync } from 'node:fs'
 import { fileURLToPath, URL } from 'node:url'
 import { defineConfig } from 'vite'
+
+// 자세 인식 WASM 은 CDN 에서 받는다. JS(npm 패키지)와 WASM 버전이 어긋나면 런타임에 깨지므로
+// 설치된 패키지 버전을 빌드 때 읽어 주소에 넣는다 (Dependabot 이 패키지만 올려도 함께 따라감)
+const mediapipeVersion: string = JSON.parse(
+  readFileSync(new URL('./node_modules/@mediapipe/tasks-vision/package.json', import.meta.url), 'utf8'),
+).version
 
 // https://vite.dev/config/
 export default defineConfig({
   plugins: [react(), tailwindcss()],
+  define: {
+    __MEDIAPIPE_VERSION__: JSON.stringify(mediapipeVersion),
+  },
   resolve: {
     alias: {
       '@': fileURLToPath(new URL('./src', import.meta.url)),

@@ -16,8 +16,8 @@ import {
   type PostureThresholds,
 } from './postureRules'
 
-// 설치된 @mediapipe/tasks-vision 버전과 맞춘다 (package.json 참고)
-const WASM_URL = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.3.0/wasm'
+// 설치된 @mediapipe/tasks-vision 버전과 같은 WASM (vite.config.ts 가 빌드 때 버전을 넣는다)
+const WASM_URL = `https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@${__MEDIAPIPE_VERSION__}/wasm`
 
 /** lite: 가볍고 빠름(약 5MB) / full: 더 정확하지만 무거움(약 10MB) */
 export type PoseModel = 'lite' | 'full'
