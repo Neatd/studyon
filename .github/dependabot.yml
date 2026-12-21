@@ -19,3 +19,9 @@ updates:
   - package-ecosystem: docker
     directories: [/backend, /frontend]
     schedule: { interval: monthly }
+    # 런타임 메이저(Node 26, JDK 25 등)는 LTS 정책에 맞춰 직접 올린다 (빌드 툴체인과 함께 바꿔야 함)
+    ignore:
+      - dependency-name: node
+        update-types: [version-update:semver-major]
+      - dependency-name: eclipse-temurin
+        update-types: [version-update:semver-major]
