@@ -80,9 +80,11 @@ jobs:
             export LOADTEST_VETERANS=$MAX
           fi
           nohup taskset -c 0,1 java -Xmx525m -jar backend/build/libs/*.jar > backend.log 2>&1 &
+          # PID 로 살아 있는지 본다 (pgrep 은 프로세스가 막 뜨는 순간엔 못 찾을 수 있음). nohup·taskset 은 exec 이라 PID 가 그대로 java
+          echo $! > backend.pid
           for i in $(seq 1 180); do
             if grep -q '대량 데이터 생성 완료' backend.log; then grep '대량 데이터 생성 완료' backend.log | tail -1; exit 0; fi
-            if ! pgrep -f 'build/libs' > /dev/null; then tail -50 backend.log; exit 1; fi
+            if ! kill -0 "$(cat backend.pid)" 2> /dev/null; then tail -50 backend.log; exit 1; fi
             sleep 5
           done
           tail -50 backend.log; exit 1
@@ -93,7 +95,7 @@ jobs:
           grep -E '오래 쓴 회원 생성|대량 데이터 생성 완료' backend.log || true
           if [ "$SCENARIO" = capacity ]; then
             # JFR(JDK 내장 프로파일러)로 부하 동안 JVM 이 어디에 CPU 를 쓰는지 기록
-            PID=$(pgrep -f 'build/libs' | head -1)
+            PID=$(cat backend.pid)
             jcmd "$PID" JFR.start name=load settings=profile filename="$PWD/load.jfr" > /dev/null
             status=0
             taskset -c 2,3 k6 run --quiet -e BASE_URL=http://127.0.0.1:8080 -e STEPS="$STEPS" docs/loadtest/capacity.js || status=$?
