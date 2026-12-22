@@ -38,7 +38,7 @@
 | 🏆 **함께 푸는 문제집** | AI 노트북에서 만든 문제집을 스터디에 공유 → 스터디원에게 알림, **첫 도전 점수로 순위**(다시 풀면 최고 점수로 표시), 직접 푼 사람에게만 "많이 틀린 문제" 정답률 공개 |
 | 🧭 온보딩 · 추천 · 초대 | 가입 직후 3단계 온보딩, 관심 분야 + 최근 활동량 기반 스터디 추천(추천 이유 표시), 초대 링크(코드 재발급) |
 | 🔔 알림 · 접속 현황 | 스터디 가입·새 글·목표 달성·연속 학습 알림, "지금 N명 공부 중" |
-| 🛡️ 신고 · 운영자 | 글·스터디 신고(3명 신고 시 자동 숨김), 운영자 지표(가입·활성·학습)와 신고 처리 화면, **시스템 상태**(1분 단위 요청·5xx·300ms 응답 목표·힙·CPU·DB 커넥션·캐시 적중률, 별도 서버 없이 앱 안에서) |
+| 🛡️ 신고 · 운영자 | 글·스터디 신고(3명 신고 시 자동 숨김), 운영자 지표(가입·활성·학습)와 신고 처리 화면, **제품 지표**(DAU·WAU·MAU·고착도, 가입 퍼널, 주별 재방문표, 기능별 사용 — [정의](docs/PRODUCT_METRICS.md)), **시스템 상태**(1분 단위 요청·5xx·300ms 응답 목표·힙·CPU·DB 커넥션·캐시 적중률, 별도 서버 없이 앱 안에서) |
 | ✉️ 계정 | 약관·개인정보 동의(버전 관리), 비밀번호 재설정 메일(SMTP 미설정 시 로그로 대체), PWA 설치 |
 
 ## 기술 스택
@@ -386,6 +386,7 @@ erDiagram
 | GET · POST | `/api/presence` · `/heartbeat` | 지금 공부 중인 사람 수 / 공부 중 신호 | 신호만 ✅ |
 | POST | `/api/reports` | 글·스터디 신고 | ✅ |
 | GET · POST | `/api/admin/stats` · `/reports` · `/reports/{id}/resolve` | 운영 지표 / 신고 처리 | 운영자 |
+| GET | `/api/admin/product` | 제품 지표 (활성·퍼널·주별 재방문·기능별 사용) | 운영자 |
 | GET · POST · PUT · DELETE | `/api/notebooks` · `/{id}` · `/{id}/sources/pdf` · `/{id}/sources/images` · `/{id}/sources/text` | AI 노트북, 자료 올리기(PDF·사진 1~10장·텍스트) | ✅ |
 | GET · POST | `/api/push/config` · `/subscriptions` · `/subscriptions/remove` · `/test` | 푸시 공개키·구독 기기 수 / 이 브라우저 구독·해제 / 테스트 알림 | ✅ |
 | GET · POST | `/api/planner` | 내 7일 학습 계획(오늘 진행률 포함) / 새로 짜기 | ✅ |
@@ -456,6 +457,7 @@ docker compose up --build
 | [AI_NOTEBOOK.md](docs/AI_NOTEBOOK.md) | AI 노트북 구조(RAG·검증·오프라인 대체), 비용 한도, 프롬프트, 한계와 다음 단계 |
 | [ARCHITECTURE.md](docs/ARCHITECTURE.md) | 구성·배포도, 모듈 지도, SSE·푸시·게임/분석 흐름, 설계 결정(ADR) 13개, 커지면 바꿀 곳 |
 | [SECURITY.md](docs/SECURITY.md) | OWASP Top 10 대응표, CSP·HSTS 헤더, 자동 보안 점검, 받아들인 위험, 점검 체크리스트 |
+| [PRODUCT_METRICS.md](docs/PRODUCT_METRICS.md) | 제품 지표: 무엇을 어떻게 모으나, DAU·퍼널·재방문 정의, 읽는 법 |
 | [PERFORMANCE.md](docs/PERFORMANCE.md) | 대용량 데이터 랭킹 성능 측정, 로그인 사용자 여정 부하 테스트(k6, 100 VU), **처리 한계 측정(계단식 100→800 VU, JFR 프로파일링)** |
 
 ### 테스트
@@ -464,7 +466,7 @@ docker compose up --build
 (cd backend && ./gradlew test)     # 통합(MockMvc + H2 + Flyway) + 단위 + Testcontainers(MySQL, Docker 필요) — 118개
 (cd backend && ./gradlew perfTest) # 대용량 성능 측정 (MySQL 에 기록 60만 건, Docker 필요) → build/perf/RESULTS.md
 (cd frontend && npm test)          # 자세 판정 규칙 등 단위 테스트 — 49개
-(cd frontend && npm run test:e2e)  # Playwright E2E (프로덕션 빌드 + API mock) — 26개
+(cd frontend && npm run test:e2e)  # Playwright E2E (프로덕션 빌드 + API mock) — 27개
 ```
 
 GitHub Actions 가 push / PR 마다 백엔드 테스트와 프론트엔드 lint · 단위 테스트 · build · E2E 를 실행하고, 통과하면 Lightsail 에 자동 배포합니다.

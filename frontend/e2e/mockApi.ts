@@ -401,6 +401,42 @@ export async function mockApi(
         logins: { success: 412, failure: 37 },
       })
     }
+    if (path === '/admin/product') {
+      // 2026-12-23(수) 기준, 값은 고정: 28일 활성, 퍼널 120명, 재방문표 8주, 기능 6개
+      const day = (back: number) => new Date(Date.UTC(2026, 11, 23 - back)).toISOString().slice(0, 10)
+      return json(route, 200, {
+        today: day(0),
+        overview: { dau: 86, wau: 312, mau: 640, stickiness: 0.142 },
+        daily: Array.from({ length: 28 }, (_, i) => ({ date: day(27 - i), active: 60 + ((i * 7) % 30), newcomers: i === 27 ? 9 : 3 })),
+        funnel: {
+          from: day(41),
+          to: day(14),
+          steps: [
+            { key: 'signup', label: '가입', members: 120, rate: 1 },
+            { key: 'first_focus', label: '7일 안에 첫 집중', members: 78, rate: 0.65 },
+            { key: 'returned', label: '다른 날 다시 옴 (1~6일)', members: 54, rate: 0.45 },
+            { key: 'week2', label: '2주차에도 옴 (7~13일)', members: 33, rate: 0.275 },
+          ],
+        },
+        cohorts: Array.from({ length: 8 }, (_, c) => {
+          const age = 7 - c // 몇 주 전 가입
+          return {
+            weekStart: day(2 + 7 * age),
+            size: c === 0 ? 0 : 20 + c,
+            rates: Array.from({ length: 8 }, (_, k) => (c === 0 || k > age ? null : k === 0 ? 1 : Math.round((0.5 - k * 0.05) * 1000) / 1000)),
+            partialWeek: age,
+          }
+        }),
+        features: [
+          { feature: 'FOCUS', label: '집중 타이머', members: 240, share: 0.769, previousMembers: 228 },
+          { feature: 'TOGETHER', label: '함께 집중', members: 41, share: 0.131, previousMembers: 30 },
+          { feature: 'REVIEW', label: '문제·카드 복습', members: 96, share: 0.308, previousMembers: 96 },
+          { feature: 'NOTEBOOK', label: 'AI 노트북', members: 130, share: 0.417, previousMembers: 141 },
+          { feature: 'STUDY', label: '스터디·게시판', members: 88, share: 0.282, previousMembers: 80 },
+          { feature: 'PLAN', label: '계획·시험', members: 52, share: 0.167, previousMembers: 47 },
+        ],
+      })
+    }
     if (path === '/admin/stats') {
       return json(route, 200, {
         members: 1280, studies: 96, posts: 2210, studyLogs: 18452, openReports: openReports.length,

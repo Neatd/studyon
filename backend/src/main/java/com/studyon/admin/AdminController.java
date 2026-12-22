@@ -3,6 +3,8 @@ package com.studyon.admin;
 import com.studyon.admin.AdminService.ReportItem;
 import com.studyon.admin.AdminService.ResolveAction;
 import com.studyon.admin.AdminService.Stats;
+import com.studyon.admin.product.ProductMetrics;
+import com.studyon.admin.product.ProductMetricsService;
 import com.studyon.admin.system.SystemMonitor;
 import com.studyon.global.common.PageResponse;
 import com.studyon.global.security.AdminPolicy;
@@ -32,6 +34,7 @@ public class AdminController {
     private final AdminPolicy adminPolicy;
     private final AdminService adminService;
     private final SystemMonitor systemMonitor;
+    private final ProductMetricsService productMetricsService;
 
     public record ResolveRequest(@NotNull ResolveAction action) {
     }
@@ -54,6 +57,13 @@ public class AdminController {
     public Stats stats(@LoginMember Long memberId) {
         adminPolicy.requireAdmin(memberId);
         return adminService.stats();
+    }
+
+    @Operation(summary = "제품 지표", description = "DAU·WAU·MAU, 최근 28일 활성, 가입 퍼널(2주 지난 가입자), 주별 재방문표(8주), 기능별 사용(7일)")
+    @GetMapping("/product")
+    public ProductMetrics.Report product(@LoginMember Long memberId) {
+        adminPolicy.requireAdmin(memberId);
+        return productMetricsService.report();
     }
 
     @Operation(summary = "신고 목록")

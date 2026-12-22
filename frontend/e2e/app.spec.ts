@@ -618,3 +618,28 @@ test('2단계 인증이 켜진 계정은 비밀번호 다음에 인증 코드를
   await page.getByRole('button', { name: '확인' }).click()
   await expect(page.getByRole('heading', { name: /안녕하세요, 테스터님/ })).toBeVisible()
 })
+
+test('운영자는 제품 지표에서 퍼널·주별 재방문·기능별 사용을 본다', async ({ page }) => {
+  await mockApi(page, { admin: true })
+  await loginAs(page)
+  await page.goto('/admin')
+
+  const product = page.getByRole('region', { name: '제품 지표' })
+  await expect(product.getByText('14%', { exact: true })).toBeVisible() // 고착도
+  await expect(product.getByText('312', { exact: true })).toBeVisible()
+  const funnel = product.getByRole('list', { name: '가입 퍼널 단계' })
+  await expect(funnel.getByRole('listitem')).toHaveCount(4)
+  await expect(funnel.getByText('78명 · 65%')).toBeVisible()
+  await expect(funnel.getByText('33명 · 28%')).toBeVisible()
+  // 기능: 많이 쓴 순, 지난주와 비교
+  const features = product.getByRole('list', { name: '기능별 사용' })
+  await expect(features.getByRole('listitem').first()).toContainText('집중 타이머')
+  await expect(features.getByText('지난주보다 ▼11')).toBeVisible()
+  // 재방문표: 최근 가입 주가 위, 진행 중인 주에 *
+  const table = product.getByRole('table').last()
+  await expect(table.getByRole('row')).toHaveCount(9)
+  await expect(table.getByRole('row').nth(1)).toContainText('100%*')
+  // 28일 막대에 올리면 그날 수치
+  await product.getByLabel(/^2026-12-23 활성/).hover()
+  await expect(product.getByRole('status')).toContainText('12/23 · 활성')
+})

@@ -48,6 +48,7 @@ import type {
   ExamPrep,
   SessionView,
   TwoFactorStatus,
+  ProductMetrics,
 } from './types'
 
 /**
@@ -79,6 +80,7 @@ export const keys = {
   adminStats: ['admin', 'stats'] as const,
   adminSystem: (minutes: number) => ['admin', 'system', minutes] as const,
   adminReports: (status: string, page: number) => ['admin', 'reports', status, page] as const,
+  adminProduct: ['admin', 'product'] as const,
   notebooks: ['notebooks'] as const,
   notebook: (id: number) => ['notebooks', id] as const,
   notebookMessages: (id: number) => ['notebooks', id, 'messages'] as const,
@@ -422,4 +424,11 @@ export const twoFactorQuery = queryOptions({
 export const sessionsQuery = queryOptions({
   queryKey: keys.sessions,
   queryFn: async () => (await api.get<SessionView[]>('/me/security/sessions')).data,
+})
+
+/** 운영 → 제품 지표 (DAU·퍼널·재방문표·기능별 사용) */
+export const adminProductQuery = queryOptions({
+  queryKey: keys.adminProduct,
+  queryFn: async () => (await api.get<ProductMetrics>('/admin/product')).data,
+  staleTime: 5 * 60_000,
 })

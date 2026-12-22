@@ -922,3 +922,17 @@ export interface SessionView {
   lastUsedAt: string
   current: boolean
 }
+
+// ── 운영: 제품 지표 ─────────────────────────────────────
+
+export type ActivityFeature = 'FOCUS' | 'TOGETHER' | 'REVIEW' | 'NOTEBOOK' | 'STUDY' | 'PLAN'
+
+export interface ProductMetrics {
+  today: string
+  overview: { dau: number; wau: number; mau: number; stickiness: number }
+  daily: { date: string; active: number; newcomers: number }[]
+  funnel: { from: string; to: string; steps: { key: string; label: string; members: number; rate: number }[] }
+  /** rates[k]: 가입 k주 뒤 재방문 비율, 아직 오지 않은 주는 null. partialWeek: 진행 중인 주 (-1 이면 없음) */
+  cohorts: { weekStart: string; size: number; rates: (number | null)[]; partialWeek: number }[]
+  features: { feature: ActivityFeature; label: string; members: number; share: number; previousMembers: number }[]
+}
