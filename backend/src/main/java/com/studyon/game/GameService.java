@@ -130,15 +130,14 @@ public class GameService {
         LocalDate weekStart = today.with(DayOfWeek.MONDAY);
         LocalDateTime from = weekStart.atStartOfDay();
         LocalDateTime to = from.plusDays(7);
-        Map<Long, Activity> everyone = activityTotals.all(from, to);
-        Activity mine = everyone.getOrDefault(memberId, Activity.NONE);
+        Standings everyone = activityTotals.standings(from, to);
+        Activity mine = everyone.activityOf(memberId);
         int studyDays = (int) byDay.entrySet().stream()
                 .filter(e -> !e.getKey().isBefore(weekStart) && e.getKey().isBefore(weekStart.plusDays(7)) && e.getValue() >= STUDY_DAY_SECONDS)
                 .count();
-        List<LeagueEntry> ranked = rank(everyone, memberId);
-        Integer myRank = ranked.stream().filter(LeagueEntry::me).map(LeagueEntry::rank).findFirst().orElse(null);
+        Integer myRank = everyone.find(memberId).map(Standings.Standing::rank).orElse(null);
         WeekSummary week = new WeekSummary(weekStart, weekStart.plusDays(6), Xp.of(mine), mine.focusSeconds() / 60, mine.quizzes(),
-                mine.reviews(), studyDays, Xp.of(mine) > 0 ? myRank : null, ranked.size());
+                mine.reviews(), studyDays, Xp.of(mine) > 0 ? myRank : null, everyone.size());
 
         return new Profile(member.getNickname(), level, level.progressPercent(), week, longest, badges, newlyEarned);
     }
@@ -149,19 +148,19 @@ public class GameService {
         LocalDate weekStart = LocalDate.now(clock).with(DayOfWeek.MONDAY);
         LocalDateTime from = weekStart.atStartOfDay();
         LocalDateTime to = from.plusDays(7);
-        Map<Long, Activity> activity;
+        Standings standings;
         if (studyId == null) {
-            activity = activityTotals.all(from, to);
+            standings = activityTotals.standings(from, to); // 정렬까지 캐시됨
         } else {
             studyAccess.requireMember(studyId, memberId);
             Set<Long> members = studyMemberRepository.findByStudyIdOrderByJoinedAtAsc(studyId).stream()
                     .map(sm -> sm.getMember().getId()).collect(Collectors.toSet());
-            activity = new HashMap<>(activityTotals.of(members, from, to));
+            Map<Long, Activity> activity = new HashMap<>(activityTotals.of(members, from, to));
             members.forEach(id -> activity.putIfAbsent(id, Activity.NONE)); // 이번 주 아직 안 한 멤버도 보이게
+            standings = Standings.of(activity); // 스터디 인원만큼이라 작다
         }
-        List<LeagueEntry> ranked = rank(activity, memberId);
-        List<LeagueEntry> top = ranked.stream().limit(LEAGUE_SIZE).toList();
-        LeagueEntry me = ranked.stream().filter(LeagueEntry::me).findFirst().orElse(null);
+        List<LeagueEntry> top = standings.top(LEAGUE_SIZE).stream().map(st -> entry(st, memberId)).toList();
+        LeagueEntry me = standings.find(memberId).map(st -> entry(st, memberId)).orElse(null);
         // 닉네임은 보여줄 사람만 한 번에 조회
         Set<Long> ids = new HashSet<>();
         top.forEach(e -> ids.add(e.memberId()));
@@ -170,22 +169,16 @@ public class GameService {
         }
         Map<Long, String> names = memberRepository.findAllById(ids).stream().collect(Collectors.toMap(Member::getId, Member::getNickname));
         Function<LeagueEntry, LeagueEntry> named = e -> new LeagueEntry(e.rank(), e.memberId(), names.getOrDefault(e.memberId(), "(탈퇴)"), e.xp(), e.me());
-        return new League(weekStart, weekStart.plusDays(6), studyId == null ? "GLOBAL" : "STUDY", ranked.size(),
+        return new League(weekStart, weekStart.plusDays(6), studyId == null ? "GLOBAL" : "STUDY", standings.size(),
                 top.stream().map(named).toList(), me == null ? null : named.apply(me));
     }
 
-    /** 같은 XP 는 같은 등수(1, 1, 3), 표시는 회원 번호순으로 고정 */
+    /** 같은 XP 는 같은 등수(1, 1, 3), 표시는 회원 번호순으로 고정 (Standings 와 같은 규칙) */
     static List<LeagueEntry> rank(Map<Long, Activity> activity, Long memberId) {
-        List<Map.Entry<Long, Long>> xp = activity.entrySet().stream()
-                .map(e -> Map.entry(e.getKey(), Xp.of(e.getValue())))
-                .sorted(Map.Entry.<Long, Long>comparingByValue().reversed().thenComparing(Map.Entry.comparingByKey()))
-                .toList();
-        List<LeagueEntry> out = new ArrayList<>();
-        for (int i = 0; i < xp.size(); i++) {
-            Map.Entry<Long, Long> e = xp.get(i);
-            int rank = i > 0 && out.get(i - 1).xp() == e.getValue() ? out.get(i - 1).rank() : i + 1;
-            out.add(new LeagueEntry(rank, e.getKey(), null, e.getValue(), e.getKey().equals(memberId)));
-        }
-        return out;
+        return Standings.of(activity).all().stream().map(st -> entry(st, memberId)).toList();
+    }
+
+    private static LeagueEntry entry(Standings.Standing st, Long memberId) {
+        return new LeagueEntry(st.rank(), st.memberId(), null, st.xp(), st.memberId().equals(memberId));
     }
 }

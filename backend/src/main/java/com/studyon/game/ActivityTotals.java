@@ -29,11 +29,11 @@ public class ActivityTotals {
     private final QuizAttemptRepository attemptRepository;
     private final FlashcardReviewRepository reviewRepository;
 
-    /** 모든 회원 (주간 리그). 60초 캐시 */
+    /** 모든 회원 (주간 리그): 합계와 정렬까지 끝낸 순위표를 60초 캐시 (요청마다 수만 명을 정렬하지 않게) */
     @Cacheable(cacheNames = "league", key = "#from.toString() + '~' + #to.toString()")
-    public Map<Long, Activity> all(LocalDateTime from, LocalDateTime to) {
-        return merge(studyLogRepository.sumFocusByMember(from, to), attemptRepository.countByMember(from, to),
-                reviewRepository.countByMember(from, to), null);
+    public Standings standings(LocalDateTime from, LocalDateTime to) {
+        return Standings.of(merge(studyLogRepository.sumFocusByMember(from, to), attemptRepository.countByMember(from, to),
+                reviewRepository.countByMember(from, to), null));
     }
 
     /** 일부 회원만 (스터디 리그·챌린지·내 프로필) */
