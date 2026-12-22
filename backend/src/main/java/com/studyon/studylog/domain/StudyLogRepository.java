@@ -15,6 +15,9 @@ import java.util.List;
 
 public interface StudyLogRepository extends JpaRepository<StudyLog, Long> {
 
+    /** 오프라인에서 모았다 다시 보낸 기록인지 (clientId 는 회원 안에서만 유일) */
+    java.util.Optional<StudyLog> findByMemberIdAndClientId(Long memberId, String clientId);
+
     @EntityGraph(attributePaths = "study")
     Page<StudyLog> findByMemberId(Long memberId, Pageable pageable);
 

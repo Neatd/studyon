@@ -83,6 +83,14 @@ public class StudyLogService {
         if (invalid) {
             throw new BusinessException(ErrorCode.INVALID_STUDY_LOG);
         }
+        // 오프라인에서 모았던 기록을 다시 보낸 경우: 이미 받았으면 그대로 돌려준다 (알림·지표도 다시 안 셈)
+        if (request.clientId() != null) {
+            var existing = studyLogRepository.findByMemberIdAndClientId(memberId, request.clientId());
+            if (existing.isPresent()) {
+                meterRegistry.counter("studyon.study_logs.duplicate").increment();
+                return StudyLogResponse.from(existing.get());
+            }
+        }
 
         Study study = request.studyId() == null ? null
                 : studyAccess.requireMember(request.studyId(), memberId).getStudy();
@@ -103,6 +111,7 @@ public class StudyLogService {
                 request.postureScore(),
                 request.postureIssues()));
         log.assignSubject(subjectId); // 위에서 내 과목인지 확인함
+        log.assignClientId(request.clientId());
         if (log.getStartedAt().toLocalDate().equals(today)) {
             publishIfGoalReached(memberId, today, todayBefore, todayBefore + log.getFocusSeconds());
         }

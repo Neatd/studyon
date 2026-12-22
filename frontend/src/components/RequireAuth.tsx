@@ -11,6 +11,7 @@ export function RequireAuth() {
   const location = useLocation()
 
   if (status === 'loading') return <PageLoader />
+  // offline: 연결이 없어 확인 못 했지만 이 기기의 마지막 로그인 — 화면은 열고, 서버가 필요한 부분만 비어 보임
   if (status === 'guest') {
     return <Navigate to="/login" replace state={{ from: location.pathname + location.search }} />
   }

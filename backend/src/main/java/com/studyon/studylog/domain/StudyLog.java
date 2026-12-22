@@ -55,6 +55,10 @@ public class StudyLog {
     @Column(name = "subject_id")
     private Long subjectId;
 
+    /** 브라우저가 만든 기록 번호 (오프라인에서 모았다 올릴 때 중복 방지). 없을 수 있음 */
+    @Column(name = "client_id", length = 36)
+    private String clientId;
+
     @Column(name = "started_at", nullable = false)
     private LocalDateTime startedAt;
 
@@ -105,5 +109,9 @@ public class StudyLog {
 
     public void assignSubject(Long subjectId) {
         this.subjectId = subjectId;
+    }
+
+    public void assignClientId(String clientId) {
+        this.clientId = clientId;
     }
 }

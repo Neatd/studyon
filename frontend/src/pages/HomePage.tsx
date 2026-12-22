@@ -15,12 +15,33 @@ import { SubjectStatsCard } from '@/features/subject/SubjectStatsCard'
 import { PostureReport } from '@/features/posture/PostureReport'
 import { Card, EmptyState, LinkButton, PageLoader } from '@/components/ui'
 import { formatDateTime, formatDuration, weekdayLabel } from '@/lib/format'
+import { usePendingLogs } from '@/features/offline/hooks'
 import { useAuthStore } from '@/stores/auth'
 
 export default function HomePage() {
   const status = useAuthStore((s) => s.status)
   if (status === 'loading') return <PageLoader />
+  if (status === 'offline') return <OfflineHome />
   return status === 'authenticated' ? <Dashboard /> : <Landing />
+}
+
+/** 연결 없이 연 경우: 서버가 필요한 대시보드 대신, 되는 것(집중 모드)과 보관 중인 기록 */
+function OfflineHome() {
+  const member = useAuthStore((s) => s.member)
+  const pending = usePendingLogs(member?.id)
+  return (
+    <section className="mx-auto max-w-md py-12 text-center">
+      <p className="text-4xl">📴</p>
+      <h1 className="mt-3 text-xl font-bold">{member?.nickname}님, 지금은 오프라인이에요</h1>
+      <p className="mt-2 text-sm text-slate-500">
+        집중 타이머와 자세 알림은 인터넷 없이도 돼요. 기록은 이 기기에 보관했다가 연결되면 자동으로 올려요.
+      </p>
+      {pending > 0 && <p className="mt-3 text-sm font-semibold text-brand-700">보관 중인 집중 기록 {pending}개</p>}
+      <LinkButton to="/focus" size="lg" className="mt-6">
+        집중 모드 시작
+      </LinkButton>
+    </section>
+  )
 }
 
 function Landing() {

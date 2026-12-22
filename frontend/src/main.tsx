@@ -8,7 +8,7 @@ import { Toaster } from 'sonner'
 import { refreshAccessToken } from './api/client'
 import './index.css'
 import { router } from './router'
-import { useAuthStore } from './stores/auth'
+import { lastMember, useAuthStore } from './stores/auth'
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -26,7 +26,12 @@ const queryClient = new QueryClient({
 })
 
 // 새로고침 시 Access Token(메모리)은 사라지므로, HttpOnly 쿠키의 Refresh Token 으로 로그인 상태를 복구한다
-refreshAccessToken().catch(() => useAuthStore.getState().clear())
+// 연결이 없어 확인하지 못했으면(응답 없음) 이 기기의 마지막 로그인으로 오프라인 모드 → 연결되면 다시 확인 (OfflineSync)
+refreshAccessToken().catch((e) => {
+  const member = lastMember()
+  if (axios.isAxiosError(e) && !e.response && member) useAuthStore.getState().setOffline(member)
+  else useAuthStore.getState().clear()
+})
 
 // PWA: 운영 빌드에서만 서비스 워커 등록 (개발 중에는 캐시가 HMR 을 방해하므로 끔)
 if (import.meta.env.PROD && 'serviceWorker' in navigator) {

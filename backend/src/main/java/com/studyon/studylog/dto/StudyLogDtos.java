@@ -5,6 +5,7 @@ import com.studyon.studylog.domain.StudyLog;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.PositiveOrZero;
 
 import java.time.Instant;
@@ -30,7 +31,9 @@ public final class StudyLogDtos {
             @NotNull @PositiveOrZero @Max(10_000) Integer postureWarnings,
             @Min(0) @Max(100) Integer postureScore,
             Map<PostureIssue, @PositiveOrZero @Max(10_000) Integer> postureIssues,
-            Long subjectId
+            Long subjectId,
+            /** 브라우저가 기록마다 만든 번호. 같은 번호로 다시 보내면 새로 저장하지 않고 처음 기록을 돌려준다 (오프라인 재전송) */
+            @Pattern(regexp = "[A-Za-z0-9-]{8,36}") String clientId
     ) {
     }
 

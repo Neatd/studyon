@@ -167,11 +167,15 @@ export function FocusPanel({
         subjectId,
       },
       {
-        onSuccess: () =>
-          toast.success(
-            `${formatDuration(session.focusSeconds)} 집중 기록을 저장했어요!` +
-              (stats.score !== null ? ` 자세 점수 ${stats.score}점` : ''),
-          ),
+        onSuccess: (result) =>
+          result.queued
+            ? toast.info(`${formatDuration(session.focusSeconds)} 집중 기록을 이 기기에 보관했어요.`, {
+                description: '인터넷이 연결되면 자동으로 올려요.',
+              })
+            : toast.success(
+                `${formatDuration(session.focusSeconds)} 집중 기록을 저장했어요!` +
+                  (stats.score !== null ? ` 자세 점수 ${stats.score}점` : ''),
+              ),
         onError: (e) => toast.error(getErrorMessage(e)),
       },
     )

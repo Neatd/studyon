@@ -5,6 +5,7 @@ import { useQuery } from '@tanstack/react-query'
 import { useLogout } from '@/api/mutations'
 import { adminMeQuery } from '@/api/queries'
 import { NotificationBell } from '@/features/notification/NotificationBell'
+import { OfflineSync } from '@/features/offline/OfflineSync'
 import { useAuthStore } from '@/stores/auth'
 import { Button, PageLoader } from './ui'
 
@@ -107,6 +108,7 @@ export function Layout() {
             ))}
           </nav>
         )}
+        <OfflineSync />
       </header>
 
       <main className="mx-auto min-h-[70vh] max-w-6xl px-4 py-8">

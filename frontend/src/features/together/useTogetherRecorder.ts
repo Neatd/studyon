@@ -45,7 +45,10 @@ export function useTogetherRecorder(studyId: number, segment: string | null, cou
           postureWarnings: 0,
         },
         {
-          onSuccess: () => toast.success(`함께 집중 ${Math.round(piece.focusSeconds / 60)}분을 학습 기록에 남겼어요.`),
+          onSuccess: (result) =>
+            result.queued
+              ? toast.info(`함께 집중 ${Math.round(piece.focusSeconds / 60)}분을 이 기기에 보관했어요. 연결되면 올려요.`)
+              : toast.success(`함께 집중 ${Math.round(piece.focusSeconds / 60)}분을 학습 기록에 남겼어요.`),
           onError: () => toast.error('집중 시간을 저장하지 못했어요.'),
         },
       )

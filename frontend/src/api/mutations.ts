@@ -1,4 +1,5 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { enqueue, isRetryable, newClientId } from '@/lib/outbox'
 import { useAuthStore } from '@/stores/auth'
 import { api } from './client'
 import { keys } from './queries'
@@ -322,9 +323,14 @@ export function useDeletePost(postId: number, studyId: number) {
 
 // ── 학습 기록 / 화상방 ─────────────────────────────────
 
+/** 저장 결과: 서버에 저장됨, 또는 연결이 없어 이 기기에 보관함 (연결되면 OfflineSync 가 올림) */
+export type RecordResult = { queued: false; log: StudyLog } | { queued: true }
+
 export function useRecordStudyLog() {
   const queryClient = useQueryClient()
   return useMutation({
+    // 기본값('online')이면 오프라인일 때 요청을 멈춰 두고 기다린다 → 그 대신 바로 시도하고 실패하면 기기에 보관
+    networkMode: 'always',
     mutationFn: async (body: {
       studyId?: number
       startedAt: string
@@ -334,13 +340,25 @@ export function useRecordStudyLog() {
       postureScore?: number
       postureIssues?: Partial<Record<PostureIssueCode, number>>
       subjectId?: number
-    }) => (await api.post<StudyLog>('/study-logs', body)).data,
-    onSuccess: () =>
-      Promise.all([
-        queryClient.invalidateQueries({ queryKey: ['study-logs'] }),
-        queryClient.invalidateQueries({ queryKey: ['subjects', 'stats'] }),
-        queryClient.invalidateQueries({ queryKey: ['rankings'] }),
-      ]),
+    }): Promise<RecordResult> => {
+      const withId = { ...body, clientId: newClientId() }
+      try {
+        return { queued: false, log: (await api.post<StudyLog>('/study-logs', withId)).data }
+      } catch (e) {
+        const member = useAuthStore.getState().member
+        // 연결 끊김·서버 오류면 이 기기에 보관 (잘못된 기록 같은 4xx 는 그대로 실패)
+        if (member && isRetryable(e) && enqueue(member.id, withId)) return { queued: true }
+        throw e
+      }
+    },
+    onSuccess: (result) =>
+      result.queued
+        ? undefined
+        : Promise.all([
+            queryClient.invalidateQueries({ queryKey: ['study-logs'] }),
+            queryClient.invalidateQueries({ queryKey: ['subjects', 'stats'] }),
+            queryClient.invalidateQueries({ queryKey: ['rankings'] }),
+          ]),
   })
 }
 

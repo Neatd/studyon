@@ -643,3 +643,59 @@ test('운영자는 제품 지표에서 퍼널·주별 재방문·기능별 사�
   await product.getByLabel(/^2026-12-23 활성/).hover()
   await expect(product.getByRole('status')).toContainText('12/23 · 활성')
 })
+
+test.describe('오프라인', () => {
+  // 다른 테스트는 서비스 워커를 막아 두지만(playwright.config.ts), 여기서는 실제 서비스 워커로 오프라인을 확인한다
+  test.use({ serviceWorkers: 'allow' })
+
+  test('오프라인 집중 모드: 연결이 끊겨도 기록은 기기에 보관했다가 연결되면 올리고, 오프라인으로 앱을 다시 열어도 집중 모드가 열린다', async ({ page, context }) => {
+    await page.clock.install({ time: new Date('2026-12-22T09:00:00+09:00') })
+    await mockApi(page)
+    // 브라우저를 오프라인으로 바꿔도 Playwright 의 가짜 API(page.route)는 응답하므로, 그동안은 API 도 끊는다
+    let offline = false
+    const goOffline = async (value: boolean) => {
+      offline = value
+      await context.setOffline(value)
+    }
+    await page.route('**/api/**', (route) => (offline ? route.abort('internetdisconnected') : route.fallback()))
+    const posted: { clientId?: string; focusSeconds: number }[] = []
+    page.on('requestfinished', (r) => {
+      if (r.method() === 'POST' && r.url().endsWith('/api/study-logs')) posted.push(r.postDataJSON())
+    })
+    await loginAs(page)
+    // 서비스 워커가 화면 파일을 모두 받아 둘 때까지
+    await page.evaluate(async () => {
+      const reg = await navigator.serviceWorker.ready
+      if (!navigator.serviceWorker.controller) await new Promise((r) => navigator.serviceWorker.addEventListener('controllerchange', r, { once: true }))
+      return reg.active?.state
+    })
+
+    await page.goto('/focus')
+    await page.getByRole('button', { name: '집중 시작' }).click()
+    await page.clock.runFor('02:00')
+
+    // 지하철에서 연결이 끊김 → 종료해도 기록은 이 기기에
+    await goOffline(true)
+    await expect(page.getByText('📴 오프라인이에요.')).toBeVisible()
+    await page.getByRole('button', { name: '종료하고 저장' }).click()
+    await expect(page.getByText('집중 기록을 이 기기에 보관했어요.')).toBeVisible()
+    await expect(page.getByText('보관 중 1개')).toBeVisible()
+
+    // 앱을 껐다가 연결 없이 다시 열어도 (서비스 워커의 화면 + 이 기기의 마지막 로그인)
+    await page.goto('/')
+    await expect(page.getByRole('heading', { name: '테스터님, 지금은 오프라인이에요' })).toBeVisible()
+    await expect(page.getByText('보관 중인 집중 기록 1개')).toBeVisible()
+    await page.getByRole('link', { name: '집중 모드 시작' }).click()
+    await expect(page.getByRole('button', { name: '집중 시작' })).toBeEnabled()
+    await page.reload() // 집중 모드 화면에서 새로고침해도
+    await expect(page.getByRole('button', { name: '집중 시작' })).toBeEnabled()
+
+    // 연결되면 다시 로그인하고 보관한 기록을 올린다 (같은 번호로 한 번만)
+    await goOffline(false)
+    await expect(page.getByText('이 기기에 보관한 집중 기록 1개를 올렸어요.')).toBeVisible()
+    await expect(page.getByText('📴 오프라인이에요.')).toHaveCount(0)
+    const sent = posted.filter((p) => p.focusSeconds >= 110)
+    expect(sent.at(-1)?.clientId).toMatch(/^[0-9a-f-]{36}$/)
+    expect(new Set(sent.map((p) => p.clientId)).size).toBe(1)
+  })
+})
