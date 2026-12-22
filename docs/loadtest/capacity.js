@@ -17,6 +17,8 @@ const STEPS = (__ENV.STEPS || '100,200,300,400,600,800').split(',').map(Number)
 const RAMP_S = 30
 const HOLD_S = 90
 const LIMITS = { fail: 0.01, read: 300, write: 500 }
+// 어느 화면이 먼저 느려지는지 보려고 엔드포인트별 p95 도 단계마다 모은다 (user-journey.js 의 name 태그)
+const ENDPOINTS = ['game_me', 'analytics', 'league', 'summary', 'goal_status', 'card_stats', 'my_studies', 'unread', 'ranking', 'record']
 
 const serverCpu = new Trend('server_cpu_percent')
 const systemCpu = new Trend('system_cpu_percent')
@@ -40,6 +42,7 @@ STEPS.forEach((_, i) => {
   perStep[`http_req_duration{${s},kind:write}`] = loose()
   perStep[`http_req_failed{${s}}`] = loose('http_req_failed')
   perStep[`http_reqs{${s}}`] = loose('http_reqs')
+  for (const name of ENDPOINTS) perStep[`http_req_duration{${s},name:${name}}`] = loose()
   for (const m of ['server_cpu_percent', 'system_cpu_percent', 'db_pending', 'db_active', 'heap_used_mb', 'gc_ms_per_sec']) {
     perStep[`${m}{${s}}`] = loose()
   }
@@ -138,6 +141,13 @@ export function handleSummary(data) {
         `${f(metric(`heap_used_mb{${s}}`, 'max'))} | ${f(metric(`gc_ms_per_sec{${s}}`, 'avg'), 1)} | ${ok ? '✅' : '❌'} |`,
     )
   })
+  const endpointRows = ENDPOINTS.map((name) => {
+    const cells = STEPS.map((_, i) => {
+      const v = metric(`http_req_duration{step:${i + 1},name:${name}}`, 'p(95)')
+      return v === undefined ? '-' : v.toFixed(0)
+    })
+    return `| ${name} | ${cells.join(' | ')} |`
+  })
   const md = [
     `## 처리 한계 측정 (계단: ${STEPS.join(' → ')} VU, 단계마다 ${RAMP_S}초 증가 + ${HOLD_S}초 유지)`,
     '',
@@ -152,6 +162,12 @@ export function handleSummary(data) {
     '| VU | 초당 요청 | 실패율 | 읽기 p95(ms) | 쓰기 p95(ms) | CPU JVM / 시스템 | DB 커넥션 사용 / 대기(최대) | 힙(MB, 최대) | GC(ms/초) | 기준 |',
     '|---:|---:|---:|---:|---:|---:|---:|---:|---:|:---:|',
     ...rows,
+    '',
+    '### 엔드포인트별 p95 (ms)',
+    '',
+    `| 엔드포인트 | ${STEPS.map((v) => `${v} VU`).join(' | ')} |`,
+    `|---|${STEPS.map(() => '---:').join('|')}|`,
+    ...endpointRows,
     '',
   ].join('\n')
   return {

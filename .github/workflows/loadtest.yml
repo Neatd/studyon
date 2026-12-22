@@ -102,6 +102,21 @@ jobs:
         if: always()
         run: |
           if [ -f loadtest-summary.md ]; then cat loadtest-summary.md >> "$GITHUB_STEP_SUMMARY"; fi
+          # 오래 쓴 회원 한 명으로 "내 레벨·배지"가 읽는 쿼리의 실행 계획 (Extra 에 Using index 면 테이블을 다시 찾지 않음)
+          if [ "$SCENARIO" = capacity ]; then
+            q() { docker exec mysql mysql -ustudyon -ploadtest studyon -t -e "$1" 2>/dev/null; }
+            V=$(docker exec mysql mysql -ustudyon -ploadtest studyon -N -e "select id from members where email='veteran-0@load.studyon.dev'" 2>/dev/null)
+            {
+              echo '### 실행 계획 (veteran-0, 2년 치 기록)'
+              echo '```'
+              q "select count(*) as logs from study_logs where member_id=$V"
+              echo '-- findLogTimes: 전체 기간의 (시작 시각, 집중 시간)'
+              q "explain select started_at, focus_seconds from study_logs where member_id=$V and started_at >= '2000-01-01'"
+              echo '-- sumFocusByMember(…, memberIds): 누적 XP 의 집중 합계'
+              q "explain select member_id, sum(focus_seconds) from study_logs where started_at >= '2000-01-01' and started_at < now() and member_id in ($V) group by member_id"
+              echo '```'
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi
           echo '### 서버 상태 (끝난 직후)' >> "$GITHUB_STEP_SUMMARY"
           echo '```' >> "$GITHUB_STEP_SUMMARY"
           curl -s http://127.0.0.1:8080/actuator/prometheus \
