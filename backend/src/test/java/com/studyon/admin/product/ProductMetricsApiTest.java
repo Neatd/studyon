@@ -2,6 +2,8 @@ package com.studyon.admin.product;
 
 import com.jayway.jsonpath.JsonPath;
 import com.studyon.support.IntegrationTest;
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.PersistenceContext;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
@@ -22,6 +24,8 @@ class ProductMetricsApiTest extends IntegrationTest {
 
     @Autowired
     private JdbcTemplate jdbc;
+    @PersistenceContext
+    private EntityManager em;
 
     @Test
     void 로그인한_요청은_그날의_방문과_성공한_행동만_하루_한_번씩_남기고_운영자가_지표로_본다() throws Exception {
@@ -60,6 +64,7 @@ class ProductMetricsApiTest extends IntegrationTest {
 
         // 탈퇴하면 활동 기록도 함께 사라진다
         mockMvc.perform(delete("/api/members/me").header("Authorization", bearer)).andExpect(status().isNoContent());
+        em.flush(); // 테스트는 커밋하지 않으므로, 회원 삭제를 DB 에 내보내야 외래 키 CASCADE 가 실행된다
         assertThat(jdbc.queryForObject("select count(*) from member_activity where member_id = ?", Long.class, memberId)).isZero();
     }
 }
