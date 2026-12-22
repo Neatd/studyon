@@ -21,6 +21,9 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
       - name: Test
         run: ./gradlew test --no-daemon
+      - name: AI 노트북 검색 품질 (정답 세트)
+        if: always()
+        run: if [ -f build/eval/RAG.md ]; then cat build/eval/RAG.md >> "$GITHUB_STEP_SUMMARY"; fi
       - name: Upload test report
         if: failure()
         uses: actions/upload-artifact@v4

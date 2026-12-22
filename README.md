@@ -52,7 +52,7 @@
 | 관측성 / 보안 | Micrometer + Prometheus 지표, ECS JSON 로그 + requestId, IP별 요청 수 제한, OAuth2 Client (Google·Kakao) |
 | 성능 | Caffeine 캐시, 커버링 인덱스, JDBC 배치 대량 데이터 생성, k6 |
 | Infra / DevOps | AWS Lightsail, Docker, Docker Compose, Caddy(HTTPS), Nginx(CSP·HSTS), GitHub Actions (CI/CD · 보안 점검 · 부하 테스트), GHCR, (선택) Prometheus + Grafana |
-| Test | JUnit 5 + MockMvc 통합 테스트, **Testcontainers(MySQL) 동시성 테스트·성능 측정**, Vitest 단위 테스트, **Playwright E2E**, **k6 부하 테스트**, CodeQL · gitleaks · Trivy · ZAP |
+| Test | JUnit 5 + MockMvc 통합 테스트, **Testcontainers(MySQL) 동시성 테스트·성능 측정**, Vitest 단위 테스트, **Playwright E2E**, **k6 부하 테스트**, **AI 답변 품질 평가(정답 세트 45문항, CI·주간)**, CodeQL · gitleaks · Trivy · ZAP |
 
 ## 아키텍처
 

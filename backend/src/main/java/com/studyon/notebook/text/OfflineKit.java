@@ -21,8 +21,7 @@ import java.util.regex.Pattern;
  */
 public final class OfflineKit {
 
-    private static final Pattern JOSA = Pattern.compile(
-            "(으로써|으로서|에서는|에게서|이라는|라는|이라고|라고|에서|에게|으로|부터|까지|처럼|보다|이며|이고|이다|입니다|은|는|이|가|을|를|의|에|와|과|도|만|로|며|고)$");
+    private static final Pattern JOSA = Tokenizer.JOSA;
     private static final Set<String> STOP = Set.of(
             "있다", "없다", "한다", "된다", "하는", "되는", "있는", "없는", "위해", "통해", "대한", "대해", "경우", "때문",
             "그것", "이것", "저것", "다음", "모든", "각각", "또한", "따라서", "그리고", "하지만", "그러나", "또는",
@@ -152,19 +151,70 @@ public final class OfflineKit {
         return Tokenizer.tokens(sentence).stream().distinct().filter(q::contains).count();
     }
 
-    /** 조각 안에서 질문과 낱말이 가장 많이 겹치는 문장 (AI 없이 답할 때 핵심 문장만 보여주기) */
+    /** 조각 안에서 질문에 가장 잘 맞는 문장 (튜터 빈칸·문제 해설의 근거) */
     public static String bestSentence(String chunk, String query) {
-        Set<String> q = new HashSet<>(Tokenizer.tokens(query));
-        String best = null;
-        long bestScore = -1;
-        for (String s : TextChunker.splitSentences(chunk)) {
-            long score = Tokenizer.tokens(s).stream().distinct().filter(q::contains).count();
-            if (score > bestScore) {
-                best = s;
-                bestScore = score;
+        List<Pick> picks = answerSentences(List.of(chunk), query, 1);
+        return picks.isEmpty() ? chunk : picks.get(0).sentence();
+    }
+
+    /** 앞 문장을 이어 받는 접속어·지시어로 시작하는 문장 */
+    private static final Pattern CONTINUES = Pattern.compile("(그래서|따라서|그러므로|그러면|이 때문에|이를|이런|이러한|이렇게|그 결과|즉|반대로|예를 들어)\\s*");
+
+    /** chunk: 넘긴 조각 목록에서의 위치 (0부터) */
+    public record Pick(int chunk, String sentence, double score) {
+    }
+
+    /**
+     * AI 없이 답할 때 보여 줄 문장들. 넘긴 조각들의 문장 전체를 BM25 로 질문과 맞춰 점수 순으로, 조각당 한 문장씩 최대 max 개.
+     * 겹치는 낱말 수만 세면 "격리"처럼 흔한 낱말과 "기본값"처럼 드문 낱말이 같은 무게라 엉뚱한 문장이 뽑혔다
+     * (정답 세트 평가 RagEval 에서 오프라인 답의 핵심어 포함률이 낮았음). 드문 낱말에 무게를 주는 BM25 로 고른다.
+     * 가장 잘 맞는 문장 점수의 2/3 에 못 미치는 문장은 엉뚱할 가능성이 커서 뺀다.
+     * 질문과 겹치는 문장이 하나도 없으면 첫 조각의 첫 문장.
+     */
+    public static List<Pick> answerSentences(List<String> chunks, String query, int max) {
+        List<Integer> owner = new ArrayList<>();
+        List<String> sentences = new ArrayList<>();
+        for (int i = 0; i < chunks.size(); i++) {
+            for (String s : TextChunker.splitSentences(chunks.get(i))) {
+                if (!s.isBlank()) {
+                    owner.add(i);
+                    sentences.add(s.strip());
+                }
             }
         }
-        return best == null ? chunk : best;
+        // 고른 문장 바로 뒤가 "그래서·따라서·이를 …"로 시작하면 같은 생각이 이어지는 것이라 함께 보여 준다
+        // ("HTTP 는 무상태 방식이다." + "그래서 로그인 상태를 유지하려면 쿠키나 토큰을 …")
+        if (sentences.isEmpty()) {
+            return List.of();
+        }
+        List<Pick> out = new ArrayList<>();
+        Set<Integer> usedChunks = new HashSet<>();
+        double top = -1;
+        for (Bm25Index.Hit hit : new Bm25Index(sentences).search(query, sentences.size())) {
+            int chunk = owner.get(hit.index());
+            if (usedChunks.contains(chunk)) {
+                continue;
+            }
+            if (top < 0) {
+                top = hit.score();
+            } else if (hit.score() * 3 < top * 2) {
+                break;
+            }
+            int i = hit.index();
+            String sentence = sentences.get(i);
+            if (i + 1 < sentences.size() && owner.get(i + 1) == chunk && CONTINUES.matcher(sentences.get(i + 1)).lookingAt()) {
+                sentence = sentence + " " + sentences.get(i + 1);
+            }
+            out.add(new Pick(chunk, sentence, hit.score()));
+            usedChunks.add(chunk);
+            if (out.size() >= max) {
+                break;
+            }
+        }
+        if (out.isEmpty()) {
+            out.add(new Pick(0, sentences.get(0), 0));
+        }
+        return out;
     }
 
     private record SentenceHit(int chunk, String sentence) {

@@ -46,6 +46,8 @@ public class NotebookChatService {
 
     static final int RETRIEVE = 6;
     static final int HISTORY = 4;
+    /** AI 없이 답할 때 문장을 고르는 상위 조각 수 (RagEval 도 같은 값) */
+    static final int OFFLINE_CHUNKS = 3;
     private static final Pattern CITE = Pattern.compile("\\[(\\d{1,2})]");
 
     static final String SYSTEM = """
@@ -264,22 +266,14 @@ public class NotebookChatService {
         if (passages.isEmpty()) {
             return new Answer("질문과 관련된 내용을 올린 자료에서 찾지 못했어요. 자료에 나오는 용어로 다시 물어봐 주세요.", List.of(), "OFFLINE");
         }
-        int show = Math.min(3, passages.chunks().size());
         StringBuilder sb = new StringBuilder(gemini.enabled()
                 ? "오늘 AI 사용량을 다 써서, 질문과 가장 관련 있는 구절을 찾아드렸어요.\n\n"
                 : "AI 없이 질문과 가장 관련 있는 구절을 찾아드렸어요.\n\n");
         List<Integer> numbers = new ArrayList<>();
-        long top = -1;
-        for (int i = 1; i <= show; i++) {
-            String sentence = OfflineKit.bestSentence(passages.chunks().get(i - 1).getContent(), question);
-            long score = OfflineKit.overlap(sentence, question);
-            if (top < 0) {
-                top = score;
-            } else if (score * 3 < top * 2) {
-                continue; // 가장 관련 있는 구절보다 한참 덜 관련된 구절은 빼서 엉뚱한 내용을 줄인다
-            }
-            sb.append("• ").append(sentence).append(" [").append(i).append("]\n");
-            numbers.add(i);
+        List<String> top = passages.chunks().stream().limit(OFFLINE_CHUNKS).map(SourceChunk::getContent).toList();
+        for (OfflineKit.Pick pick : OfflineKit.answerSentences(top, question, OFFLINE_CHUNKS)) {
+            sb.append("• ").append(pick.sentence()).append(" [").append(pick.chunk() + 1).append("]\n");
+            numbers.add(pick.chunk() + 1);
         }
         return new Answer(sb.toString().strip(), passages.citations(numbers), "OFFLINE");
     }

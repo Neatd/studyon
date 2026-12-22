@@ -70,9 +70,18 @@ tasks.withType<Test> {
     }
 }
 
-// 일반 테스트에서는 성능 측정(@Tag("perf"))을 빼고, ./gradlew perfTest 로 따로 실행한다
+// 일반 테스트에서는 성능 측정(@Tag("perf"))과 실제 AI 를 부르는 평가(@Tag("ai-eval"))를 빼고 따로 실행한다
 tasks.test {
-    useJUnitPlatform { excludeTags("perf") }
+    useJUnitPlatform { excludeTags("perf", "ai-eval") }
+}
+
+val aiEval by tasks.registering(Test::class) {
+    description = "AI 노트북 답변 품질 평가 (실제 Gemini 호출, GEMINI_API_KEY 필요). 결과: build/eval/AI.md"
+    group = "verification"
+    testClassesDirs = sourceSets["test"].output.classesDirs
+    classpath = sourceSets["test"].runtimeClasspath
+    useJUnitPlatform { includeTags("ai-eval") }
+    testLogging { showStandardStreams = true }
 }
 
 val perfTest by tasks.registering(Test::class) {

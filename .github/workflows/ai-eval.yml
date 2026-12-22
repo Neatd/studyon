@@ -1,0 +1,60 @@
+name: AI eval
+
+# AI 노트북 답변 품질 평가 (실제 Gemini 호출). 정답 세트(backend/src/test/resources/eval/rag-golden.txt)의
+# 자료를 노트북에 올리고 질문마다 실제 API 로 물어, 핵심어·근거 정확도·"찾을 수 없어요" 거절을 채점한다.
+# - 매주 월요일 새벽과 수동 실행. 프롬프트·모델·검색을 바꾼 뒤에는 수동으로 돌려 비교한다
+# - 저장소 Secrets 에 GEMINI_API_KEY 가 있어야 돈다 (없으면 건너뜀). 한 번에 질문 45개 정도를 호출한다
+# 결과 표는 실행 화면의 Summary, 원본은 ai-eval-results 아티팩트.
+on:
+  workflow_dispatch:
+    inputs:
+      model:
+        description: 'Gemini 모델 (비우면 기본값)'
+        default: ''
+  schedule:
+    - cron: '17 18 * * 0'   # 월요일 03:17 (KST)
+
+jobs:
+  eval:
+    name: AI 답변 품질 (실제 Gemini)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+      GEMINI_MODEL: ${{ inputs.model }}
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - name: 키 확인
+        id: key
+        working-directory: ${{ github.workspace }}   # 아직 checkout 전이라 backend 폴더가 없음
+        run: |
+          if [ -z "$GEMINI_API_KEY" ]; then
+            echo "::notice::저장소 Secrets 에 GEMINI_API_KEY 가 없어서 AI 평가를 건너뛰어요."
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/checkout@v7
+        if: steps.key.outputs.skip != 'true'
+      - uses: actions/setup-java@v5
+        if: steps.key.outputs.skip != 'true'
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v4
+        if: steps.key.outputs.skip != 'true'
+      - name: 평가
+        if: steps.key.outputs.skip != 'true'
+        run: |
+          # 모델을 비우면 application.yml 의 기본 모델
+          if [ -z "$GEMINI_MODEL" ]; then unset GEMINI_MODEL; fi
+          ./gradlew aiEval --no-daemon
+      - name: Publish summary
+        if: always() && steps.key.outputs.skip != 'true'
+        run: |
+          if [ -f build/eval/AI.md ]; then cat build/eval/AI.md >> "$GITHUB_STEP_SUMMARY"; fi
+      - uses: actions/upload-artifact@v4
+        if: always() && steps.key.outputs.skip != 'true'
+        with:
+          name: ai-eval-results
+          path: backend/build/eval/
