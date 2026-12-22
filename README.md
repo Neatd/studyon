@@ -210,6 +210,10 @@ MediaPipe 의 코·눈·귀·어깨 랜드마크로 측정값을 계산합니다
 | + 캐시 적중 | < 0.1 ms | < 0.1 ms |
 
 인덱스만으로는 월간 랭킹이 10% 빨라지는 데 그쳤고, 실행 계획에서 30만 행 조인을 확인한 뒤 **조인을 없앤 쿼리 구조 변경**으로 5.7배를 얻었습니다. 바꾼 쿼리가 예전과 같은 순위를 내는지도 테스트로 검증합니다. → [docs/PERFORMANCE.md](docs/PERFORMANCE.md)
+
+**처리 한계 측정 (k6 계단식, 운영과 같은 2코어·MySQL 조건, 2년 치 기록 회원)**: 동시 400 VU · 초당 약 525건까지 p95 약 100ms, 실패 0건.
+처음 세운 가설(DB 조회)은 측정으로 틀린 것을 확인했고, **JFR 프로파일링으로 요청마다 하던 회원 2만 명 정렬**(CPU 의 60%)을 찾아
+순위표 캐시로 JVM CPU 를 절반으로 줄였습니다. 지금 병목은 같은 CPU 를 나눠 쓰는 MySQL 이라 다음 단계는 DB 분리입니다.
 </details>
 
 <details>
@@ -447,7 +451,7 @@ docker compose up --build
 | [AI_NOTEBOOK.md](docs/AI_NOTEBOOK.md) | AI 노트북 구조(RAG·검증·오프라인 대체), 비용 한도, 프롬프트, 한계와 다음 단계 |
 | [ARCHITECTURE.md](docs/ARCHITECTURE.md) | 구성·배포도, 모듈 지도, SSE·푸시·게임/분석 흐름, 설계 결정(ADR) 13개, 커지면 바꿀 곳 |
 | [SECURITY.md](docs/SECURITY.md) | OWASP Top 10 대응표, CSP·HSTS 헤더, 자동 보안 점검, 받아들인 위험, 점검 체크리스트 |
-| [PERFORMANCE.md](docs/PERFORMANCE.md) | 대용량 데이터 랭킹 성능 측정 방법과 결과, 로그인 사용자 여정 부하 테스트(k6, 100 VU) |
+| [PERFORMANCE.md](docs/PERFORMANCE.md) | 대용량 데이터 랭킹 성능 측정, 로그인 사용자 여정 부하 테스트(k6, 100 VU), **처리 한계 측정(계단식 100→800 VU, JFR 프로파일링)** |
 
 ### 테스트
 
