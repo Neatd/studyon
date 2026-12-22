@@ -92,7 +92,13 @@ jobs:
         run: |
           grep -E '오래 쓴 회원 생성|대량 데이터 생성 완료' backend.log || true
           if [ "$SCENARIO" = capacity ]; then
-            taskset -c 2,3 k6 run --quiet -e BASE_URL=http://127.0.0.1:8080 -e STEPS="$STEPS" docs/loadtest/capacity.js
+            # JFR(JDK 내장 프로파일러)로 부하 동안 JVM 이 어디에 CPU 를 쓰는지 기록
+            PID=$(pgrep -f 'build/libs' | head -1)
+            jcmd "$PID" JFR.start name=load settings=profile filename="$PWD/load.jfr" > /dev/null
+            status=0
+            taskset -c 2,3 k6 run --quiet -e BASE_URL=http://127.0.0.1:8080 -e STEPS="$STEPS" docs/loadtest/capacity.js || status=$?
+            jcmd "$PID" JFR.stop name=load > /dev/null
+            exit $status
           else
             taskset -c 2,3 k6 run --quiet -e BASE_URL=http://127.0.0.1:8080 -e PEAK_VUS="$PEAK_VUS" -e USERS="$PEAK_VUS" \
               docs/loadtest/user-journey.js
@@ -115,6 +121,15 @@ jobs:
               echo '-- sumFocusByMember(…, memberIds): 누적 XP 의 집중 합계'
               q "explain select member_id, sum(focus_seconds) from study_logs where started_at >= '2000-01-01' and started_at < now() and member_id in ($V) group by member_id"
               echo '```'
+              if [ -f load.jfr ]; then
+                echo '### JVM 이 CPU 를 어디에 썼나 (JFR, 측정 전체)'
+                jfr print --events jdk.ExecutionSample --stack-depth 64 load.jfr | python3 docs/loadtest/jfr_breakdown.py
+                echo
+                echo '가장 많이 실행된 메서드'
+                echo '```'
+                jfr view --width 170 hot-methods load.jfr | head -30
+                echo '```'
+              fi
             } >> "$GITHUB_STEP_SUMMARY"
           fi
           echo '### 서버 상태 (끝난 직후)' >> "$GITHUB_STEP_SUMMARY"
@@ -131,3 +146,4 @@ jobs:
             loadtest-summary.md
             loadtest-summary.json
             backend.log
+            load.jfr
