@@ -30,7 +30,7 @@ import java.util.Set;
 public class RateLimitFilter extends OncePerRequestFilter {
 
     private static final Set<String> AUTH_PATHS = Set.of(
-            "/api/auth/login", "/api/auth/signup", "/api/auth/refresh",
+            "/api/auth/login", "/api/auth/2fa", "/api/auth/signup", "/api/auth/refresh",
             "/api/auth/password/forgot", "/api/auth/password/reset");
 
     private final AppProperties.RateLimit properties;

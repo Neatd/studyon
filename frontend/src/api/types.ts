@@ -223,7 +223,7 @@ export interface RecommendedStudy {
 
 // ── 알림 / 접속 ───────────────────────────────────────
 
-export type NotificationType = 'STUDY_JOINED' | 'NEW_POST' | 'GOAL_ACHIEVED' | 'STREAK' | 'QUIZ_SHARED' | 'BADGE' | 'CHALLENGE' | 'WEEKLY_REPORT' | 'SYSTEM_ALERT' | 'TOGETHER'
+export type NotificationType = 'STUDY_JOINED' | 'NEW_POST' | 'GOAL_ACHIEVED' | 'STREAK' | 'QUIZ_SHARED' | 'BADGE' | 'CHALLENGE' | 'WEEKLY_REPORT' | 'SYSTEM_ALERT' | 'TOGETHER' | 'SECURITY'
 
 export interface AppNotification {
   id: number
@@ -882,4 +882,43 @@ export interface ExamPrep {
   mocks: { round: number; quizId: number; createdAt: string; percent: number | null }[]
   /** 노트북을 고르기 전에는 null */
   plan: { readiness: number | null; headline: string; days: PrepDay[] } | null
+}
+
+// ── 계정 보안 ──────────────────────────────────────────
+
+/** 비밀번호는 맞았지만 2단계 인증이 남은 로그인 */
+export interface TwoFactorChallenge {
+  twoFactorRequired: true
+  challenge: string
+  expiresIn: number
+}
+
+export type LoginResponse = TokenResponse | TwoFactorChallenge
+
+export function isTwoFactorChallenge(r: LoginResponse): r is TwoFactorChallenge {
+  return 'twoFactorRequired' in r && r.twoFactorRequired === true
+}
+
+export interface TwoFactorStatus {
+  enabled: boolean
+  enabledAt: string | null
+  recoveryCodesLeft: number
+}
+
+export interface TwoFactorSetup {
+  secret: string
+  otpauthUri: string
+}
+
+export interface RecoveryCodes {
+  codes: string[]
+}
+
+export interface SessionView {
+  id: string
+  device: string
+  ip: string
+  startedAt: string
+  lastUsedAt: string
+  current: boolean
 }

@@ -46,6 +46,8 @@ import type {
   SubjectStats,
   TogetherState,
   ExamPrep,
+  SessionView,
+  TwoFactorStatus,
 } from './types'
 
 /**
@@ -104,6 +106,8 @@ export const keys = {
   analytics: ['analytics', 'me'] as const,
   league: (studyId?: number) => ['game', 'league', studyId ?? 'global'] as const,
   challenges: (studyId: number) => ['studies', studyId, 'challenges'] as const,
+  twoFactor: ['security', '2fa'] as const,
+  sessions: ['security', 'sessions'] as const,
 }
 
 export const categoriesQuery = queryOptions({
@@ -408,3 +412,14 @@ export const examPrepQuery = (examId: number) =>
     queryKey: keys.examPrep(examId),
     queryFn: async () => (await api.get<ExamPrep>(`/exams/${examId}/prep`)).data,
   })
+
+export const twoFactorQuery = queryOptions({
+  queryKey: keys.twoFactor,
+  queryFn: async () => (await api.get<TwoFactorStatus>('/me/security/2fa')).data,
+})
+
+/** 로그인한 기기들 (지금 이 기기가 맨 앞) */
+export const sessionsQuery = queryOptions({
+  queryKey: keys.sessions,
+  queryFn: async () => (await api.get<SessionView[]>('/me/security/sessions')).data,
+})

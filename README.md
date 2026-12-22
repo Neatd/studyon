@@ -14,7 +14,7 @@
 
 | 기능 | 설명 |
 | --- | --- |
-| 🔐 회원 / 인증 | JWT Access Token + HttpOnly 쿠키 Refresh Token (Rotation), Google·Kakao 소셜 로그인 ([설정](docs/SOCIAL_LOGIN.md)) |
+| 🔐 회원 / 인증 | JWT Access Token + HttpOnly 쿠키 Refresh Token (Rotation, 재사용 감지), Google·Kakao 소셜 로그인 ([설정](docs/SOCIAL_LOGIN.md)), **2단계 인증(인증 앱 OTP + 복구 코드)**, 로그인한 기기 목록·기기별 로그아웃, 새 기기 로그인 알림 |
 | 📚 스터디 | 개설 · 검색(카테고리/키워드) · 가입/탈퇴 · 정원 관리 · 스터디장 권한 |
 | 📝 게시판 | 스터디 멤버 전용 게시판, 작성자 수정 / 작성자·스터디장 삭제, 홈 피드 |
 | 🎥 화상 스터디 | LiveKit(WebRTC) 화상방, 스터디 멤버만 입장 토큰 발급, **채팅**과 스터디원 **집중·자세 상태 공유** |
@@ -110,6 +110,8 @@ flowchart LR
 - Refresh Token(14일)은 `HttpOnly; SameSite=Strict; Path=/api/auth` 쿠키 → JS 접근 불가, 다른 사이트 요청에 첨부되지 않음
 - DB에는 토큰 원문이 아닌 **SHA-256 해시**만 저장, 사용 즉시 폐기하고 새로 발급(Rotation) → 탈취된 토큰 재사용 감지
 - 비밀번호 변경 시 모든 기기의 Refresh Token 폐기
+- 토큰마다 기기 번호(`sid`)를 넣어 **기기 하나만 즉시 로그아웃** 가능 (Access Token 도 그 자리에서 거절), 쓴 Refresh Token 이 다시 오면 탈취로 보고 그 기기를 끊고 알림
+- 2단계 인증은 TOTP(RFC 6238)를 JDK 만으로 구현, 비밀값은 AES-GCM 암호화 저장, 같은 코드 재사용·무차별 대입(5회) 차단
 - 별도 JWT 라이브러리 없이 Spring Security 내장 Nimbus `JwtEncoder/JwtDecoder` 사용
 </details>
 
@@ -351,6 +353,9 @@ erDiagram
 | Method | Path | 설명 | 인증 |
 | --- | --- | --- | --- |
 | POST | `/api/auth/signup` · `/login` · `/refresh` · `/logout` | 회원가입 / 로그인 / 토큰 갱신 / 로그아웃 | - |
+| POST | `/api/auth/2fa` | 로그인 2단계 (인증 앱 코드 또는 복구 코드) | - |
+| GET · POST | `/api/me/security/2fa` · `/setup` · `/enable` · `/disable` · `/recovery-codes` | 2단계 인증 상태 / 등록 / 켜기 / 끄기 / 복구 코드 새로 받기 | ✅ |
+| GET · DELETE | `/api/me/security/sessions` · `/sessions/{id}` | 로그인한 기기 / 기기별 로그아웃 (목록 DELETE = 다른 기기 모두) | ✅ |
 | GET | `/api/auth/providers` · `/api/oauth2/authorization/{google\|kakao}` | 사용 가능한 소셜 로그인 / 소셜 로그인 시작 | - |
 | GET · PATCH · DELETE | `/api/members/me` | 내 정보 / 프로필 수정 / 탈퇴 | ✅ |
 | PATCH | `/api/members/me/password` · `/api/members/me/goal` | 비밀번호 변경 / 하루 목표 시간 | ✅ |
@@ -458,8 +463,8 @@ docker compose up --build
 ```bash
 (cd backend && ./gradlew test)     # 통합(MockMvc + H2 + Flyway) + 단위 + Testcontainers(MySQL, Docker 필요) — 118개
 (cd backend && ./gradlew perfTest) # 대용량 성능 측정 (MySQL 에 기록 60만 건, Docker 필요) → build/perf/RESULTS.md
-(cd frontend && npm test)          # 자세 판정 규칙 등 단위 테스트 — 36개 · E2E 19개
-(cd frontend && npm run test:e2e)  # Playwright E2E (프로덕션 빌드 + API mock) — 15개
+(cd frontend && npm test)          # 자세 판정 규칙 등 단위 테스트 — 49개
+(cd frontend && npm run test:e2e)  # Playwright E2E (프로덕션 빌드 + API mock) — 26개
 ```
 
 GitHub Actions 가 push / PR 마다 백엔드 테스트와 프론트엔드 lint · 단위 테스트 · build · E2E 를 실행하고, 통과하면 Lightsail 에 자동 배포합니다.

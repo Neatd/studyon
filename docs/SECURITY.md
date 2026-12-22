@@ -23,7 +23,9 @@
 | **A05 잘못된 설정** | 운영 엔드포인트 노출 | `/actuator` 는 Caddy 에서 404, 노출 항목도 health·prometheus 만. prometheus 는 토큰 없이 열려 있지만 백엔드 포트가 docker 내부에만 있고(`expose`) Nginx 는 `/api` 만 넘김 | 운영에서 `/actuator/prometheus` → 404 확인 |
 | | 헤더·컨테이너 설정 | [응답 헤더](#2-응답-헤더), 백엔드 컨테이너는 비루트(uid 1001) | Trivy config, ZAP baseline |
 | **A06 취약한 구성 요소** | 알려진 취약점이 있는 라이브러리 | Dependabot(주간 업데이트 + 보안 경고), Gradle 의존성 그래프 제출, `npm audit --omit=dev` high 이상이면 CI 실패 | `security.yml` |
-| **A07 인증 실패** | 토큰 탈취·재사용 | Access 15분, Refresh 14일 + **회전**(쓰면 폐기·재발급), refresh 는 HttpOnly · SameSite=Lax · Path=/api/auth 쿠키(JS 로 못 읽음), 비밀번호 변경 시 모든 refresh 폐기 | AuthApiTest |
+| **A07 인증 실패** | 토큰 탈취·재사용 | Access 15분, Refresh 14일 + **회전**(쓰면 폐기·재발급), refresh 는 HttpOnly · SameSite=Lax · Path=/api/auth 쿠키(JS 로 못 읽음), 비밀번호 변경 시 모든 refresh 폐기. **쓴 refresh 가 1분 뒤 다시 오면 탈취로 보고 그 기기 로그아웃 + 알림** | AuthApiTest, AccountSecurityApiTest |
+| **A07 인증 실패** | 비밀번호 유출 | **2단계 인증(TOTP, RFC 6238)**: 비밀번호가 맞으면 5분짜리 일회용 challenge 만 주고 토큰은 코드 확인 뒤. 코드 재사용 막음, 5번 틀리면 처음부터, 복구 코드 10개(해시 저장, 한 번만). 새 기기 로그인·2단계 인증 변경은 알림 + 메일 | TotpTest, AccountSecurityApiTest |
+| **A07 인증 실패** | 잃어버린 기기 | 내 정보 → 보안에서 **로그인한 기기 목록**(브라우저·OS·가린 IP)과 기기별 로그아웃. 로그아웃시킨 기기의 Access Token 도 그 자리에서 거절(`sid` 클레임 + 폐기 목록) | AccountSecurityApiTest |
 | | 비밀번호 재설정 | 토큰 30분, 1회용, 해시 저장, 가입 여부를 알려주지 않는 같은 응답 | PasswordResetTest |
 | **A08 무결성** | CI/CD 공급망 | 배포는 CI 통과 커밋만, 이미지는 GHCR, 액션은 버전 고정, Dependabot 이 액션도 갱신 | — |
 | | 업로드 파일 | PDF 는 확장자·Content-Type 이 아니라 **파일 서명(`%PDF`)**으로 확인, 15MB 제한 | NotebookApiTest |
@@ -69,6 +71,20 @@ ZAP 은 **내 서비스에만** 돌립니다: Actions → Security → Run workf
 - 테스트용 값(`application-test.yml`, 웹 푸시 RFC 8291 예제 키)은 **운영에서 쓰이지 않는** 공개된 값입니다.
 - 원본 팀 프로젝트 저장소에는 RDS 비밀번호가 커밋된 적이 있어, 그 값은 폐기(교체)하는 것을 전제로 합니다.
 
+### 계정 보안 흐름
+
+```
+비밀번호 로그인 ─┬─ 2단계 인증 꺼짐 → Access + Refresh(쿠키) 발급, 기기(sessionId) 하나 생성
+                 └─ 켜짐 → { twoFactorRequired, challenge(5분) } 만 → POST /api/auth/2fa {challenge, code} → 발급
+소셜 로그인       → 켜져 있으면 /oauth/callback#challenge=… 로 보내 같은 2단계 화면 (주소창에서 바로 지움)
+토큰 갱신         → 같은 sessionId 로 회전. 쓴 토큰은 하루 보관해 재사용을 알아챔 (1분 안은 여러 탭의 동시 갱신으로 보고 거절만)
+기기 로그아웃     → 그 sessionId 의 refresh 삭제 + sid 를 폐기 목록(Access 수명 동안)에 → 다음 요청부터 401
+```
+
+- TOTP 비밀값은 서버 비밀(JWT 비밀)에서 만든 키로 **AES-GCM 암호화**해 저장합니다. 인증 앱 주소(QR)는 켜는 순간 한 번만 보여 줍니다.
+- 복구 코드는 SHA-256 해시만 저장하고, 대시·대소문자는 무시합니다. 혼동되는 글자(0·o·1·l·i)는 쓰지 않습니다.
+- IP 는 화면에 `1.2.*.*` 처럼 앞 두 자리만 보여 줍니다.
+
 ## 5. 알고 받아들인 위험
 
 | 위험 | 왜 받아들였나 | 바꿀 조건 |
@@ -78,6 +94,9 @@ ZAP 은 **내 서비스에만** 돌립니다: Actions → Security → Run workf
 | 요청 제한이 IP 기준 · 메모리 | 같은 와이파이의 여러 사람이 한도를 나눠 씀, 서버 재시작 시 초기화 | 서버 여러 대 → Redis, 로그인 실패는 계정 기준 추가 |
 | 프론트 Nginx 마스터 프로세스가 root | 공식 이미지 기본값(작업 프로세스는 nginx 사용자), 외부에 직접 노출되지 않음(앞단 Caddy) | 비루트 이미지로 바꿀 때 포트·권한 함께 검증 |
 | 브라우저 푸시 본문에 알림 제목·내용 포함 | 푸시 서비스는 암호화된 본문만 봄(RFC 8291) | — |
+| 로그인 challenge·로그아웃시킨 기기 목록이 **메모리** | 서버 1대. 재시작하면 2단계 로그인 중인 사람은 비밀번호부터 다시, 폐기 목록이 사라져도 Access 는 최대 15분 뒤 만료되고 refresh 는 DB 에서 이미 지워짐 | 서버 여러 대 → Redis (ADR 14) |
+| TOTP 암호화 키가 JWT 비밀에서 나옴 | 비밀 값을 하나 더 늘리지 않음 | JWT 비밀을 바꾸면 2단계 인증 사용자는 다시 등록해야 함 → 바꿀 때는 `TOTP_KEY` 를 따로 두고 이전 키로 풀어 다시 암호화 |
+| 2단계 인증은 선택 | 학습 서비스라 강제하면 가입 장벽 | 운영자 계정은 켜 두기 (체크리스트) |
 
 ## 6. 점검 체크리스트
 
@@ -87,5 +106,5 @@ ZAP 은 **내 서비스에만** 돌립니다: Actions → Security → Run workf
 - [ ] `curl -sI https://<도메인>` 에 CSP·HSTS 가 보임, `https://<도메인>/actuator/prometheus` 는 404
 - [ ] 운영 → 시스템 상태: 로그인 실패·요청 제한 거부가 평소보다 많지 않음
 - [ ] `.env` 권한 600, 백업 파일이 최근 7개 있음
-- [ ] 운영자 이메일(`ADMIN_EMAILS`)이 지금 운영자만
+- [ ] 운영자 이메일(`ADMIN_EMAILS`)이 지금 운영자만, 운영자 계정은 2단계 인증이 켜져 있음 (내 정보 → 보안)
 - [ ] (분기) ZAP baseline 실행, 보고서 확인

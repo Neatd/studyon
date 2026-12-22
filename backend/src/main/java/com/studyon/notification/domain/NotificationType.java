@@ -10,5 +10,6 @@ public enum NotificationType {
     CHALLENGE,      // 가입한 스터디에 새 챌린지
     WEEKLY_REPORT,  // 월요일 아침 지난주 학습 리포트
     SYSTEM_ALERT,   // 운영자: 장애 알림
-    TOGETHER        // 가입한 스터디에서 함께 집중 시작
+    TOGETHER,       // 가입한 스터디에서 함께 집중 시작
+    SECURITY        // 내 계정: 새 기기 로그인, 2단계 인증 변경, 토큰 재사용 감지
 }

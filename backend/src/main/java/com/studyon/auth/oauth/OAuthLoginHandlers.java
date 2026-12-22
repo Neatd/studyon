@@ -2,6 +2,7 @@ package com.studyon.auth.oauth;
 
 import com.studyon.auth.api.RefreshTokenCookie;
 import com.studyon.auth.dto.AuthDtos.IssuedTokens;
+import com.studyon.auth.security.ClientInfo;
 import com.studyon.auth.oauth.SocialLoginService.SocialProfile;
 import com.studyon.auth.service.AuthService;
 import com.studyon.global.config.AppProperties;
@@ -21,6 +22,8 @@ import org.springframework.security.web.authentication.AuthenticationSuccessHand
 import org.springframework.stereotype.Component;
 
 import java.io.IOException;
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
 import java.util.Map;
 
 /**
@@ -44,11 +47,18 @@ public class OAuthLoginHandlers implements AuthenticationSuccessHandler, Authent
         OAuth2AuthenticationToken token = (OAuth2AuthenticationToken) authentication;
         SocialProfile profile = toProfile(token.getAuthorizedClientRegistrationId(), token.getPrincipal());
         Long memberId = socialLoginService.loginOrSignup(profile);
-        IssuedTokens tokens = authService.issueFor(memberId);
-        log.info("social_login provider={} member={}", profile.provider(), memberId);
+        AuthService.LoginOutcome outcome = authService.socialLogin(memberId, ClientInfo.from(request));
+        log.info("social_login provider={} member={} two_factor={}", profile.provider(), memberId, outcome.challenge() != null);
 
         // 로그인 과정에서만 쓰던 세션은 정리 (서비스 인증은 JWT 로만 한다)
         invalidateSession(request);
+        if (outcome.challenge() != null) {
+            // 2단계 인증을 켠 계정: 코드 입력 화면으로. challenge 는 # 뒤에 담아 서버 로그·Referer 에 남지 않게
+            response.sendRedirect(properties.oauth().successRedirect() + "#challenge="
+                    + URLEncoder.encode(outcome.challenge().challenge(), StandardCharsets.UTF_8));
+            return;
+        }
+        IssuedTokens tokens = outcome.tokens();
         response.addHeader(HttpHeaders.SET_COOKIE, refreshTokenCookie.create(tokens.refreshToken()).toString());
         response.sendRedirect(properties.oauth().successRedirect());
     }

@@ -1,8 +1,21 @@
 import type { Page, Route } from '@playwright/test'
 
 /** 테스트용 가짜 백엔드. 로그인 전에는 refresh 가 401 이고, 로그인하면 토큰을 준다. */
-export async function mockApi(page: Page, options: { termsAgreed?: boolean; admin?: boolean; newBadge?: boolean; seedNotebook?: boolean } = {}) {
+export async function mockApi(
+  page: Page,
+  options: { termsAgreed?: boolean; admin?: boolean; newBadge?: boolean; seedNotebook?: boolean; twoFactor?: boolean } = {},
+) {
   let loggedIn = false
+  // 계정 보안: 2단계 인증과 로그인한 기기 두 개 (이 맥북 + 아이폰)
+  const security = {
+    enabled: !!options.twoFactor,
+    pending: false,
+    recovery: options.twoFactor ? ['abcde-fghij'] : ([] as string[]),
+    sessions: [
+      { id: 'sid-mac', device: 'Chrome · macOS', ip: '211.36.*.*', startedAt: '2026-12-20T09:00:00', lastUsedAt: '2026-12-22T10:00:00', current: true },
+      { id: 'sid-phone', device: 'Safari · iPhone', ip: '58.140.*.*', startedAt: '2026-12-18T21:00:00', lastUsedAt: '2026-12-21T23:10:00', current: false },
+    ],
+  }
   let joined = false
   const nb = {
     list: [] as { id: number; title: string; emoji: string; sourceCount: number; updatedAt: string }[],
@@ -136,8 +149,49 @@ export async function mockApi(page: Page, options: { termsAgreed?: boolean; admi
       if (body.password !== 'password1234') {
         return json(route, 401, { status: 401, code: 'INVALID_CREDENTIALS', detail: '이메일 또는 비밀번호가 일치하지 않습니다.' })
       }
+      if (security.enabled) return json(route, 200, { twoFactorRequired: true, challenge: 'chal-1', expiresIn: 300 })
       loggedIn = true
       return json(route, 200, token)
+    }
+    if (path === '/auth/2fa' && method === 'POST') {
+      const { code } = route.request().postDataJSON() as { code: string }
+      const recovery = security.recovery.indexOf(code.toLowerCase())
+      if (code !== '123456' && recovery < 0) {
+        return json(route, 400, { status: 400, code: 'TWO_FACTOR_INVALID_CODE', detail: '인증 코드가 맞지 않아요. 앱의 최신 코드를 입력해주세요.' })
+      }
+      if (recovery >= 0) security.recovery.splice(recovery, 1)
+      loggedIn = true
+      return json(route, 200, token)
+    }
+    if (path === '/me/security/2fa' && method === 'GET') {
+      return json(route, 200, { enabled: security.enabled, enabledAt: security.enabled ? '2026-12-22T10:00:00' : null, recoveryCodesLeft: security.recovery.length })
+    }
+    if (path === '/me/security/2fa/setup' && method === 'POST') {
+      security.pending = true
+      return json(route, 200, { secret: 'JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP', otpauthUri: 'otpauth://totp/StudyOn:tester%40studyon.dev?secret=JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP&issuer=StudyOn' })
+    }
+    if (path === '/me/security/2fa/enable' && method === 'POST') {
+      const { code } = route.request().postDataJSON() as { code: string }
+      if (code !== '123456') return json(route, 400, { status: 400, code: 'TWO_FACTOR_INVALID_CODE', detail: '인증 코드가 맞지 않아요. 앱의 최신 코드를 입력해주세요.' })
+      security.enabled = true
+      security.recovery = Array.from({ length: 10 }, (_, i) => `code${i}-xxxxx`)
+      return json(route, 200, { codes: security.recovery })
+    }
+    if (path === '/me/security/2fa/disable' && method === 'POST') {
+      security.enabled = false
+      security.recovery = []
+      return route.fulfill({ status: 204 })
+    }
+    if (path === '/me/security/sessions' && method === 'GET') return json(route, 200, security.sessions)
+    if (path === '/me/security/sessions' && method === 'DELETE') {
+      const revoked = security.sessions.filter((s) => !s.current).length
+      security.sessions = security.sessions.filter((s) => s.current)
+      return json(route, 200, { revoked })
+    }
+    const sessionMatch = path.match(/^\/me\/security\/sessions\/(.+)$/)
+    if (sessionMatch && method === 'DELETE') {
+      security.sessions = security.sessions.filter((s) => s.id !== decodeURIComponent(sessionMatch[1]))
+      return route.fulfill({ status: 204 })
     }
     if (path === '/auth/providers') return json(route, 200, [])
     if (path === '/auth/password/forgot' && method === 'POST') return route.fulfill({ status: 204 })

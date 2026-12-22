@@ -24,7 +24,10 @@ public class RefreshTokenCleanup {
     @Scheduled(cron = "0 0 4 * * *", zone = "Asia/Seoul")
     @Transactional
     public void deleteExpiredTokens() {
-        int deleted = refreshTokenRepository.deleteExpired(LocalDateTime.now(clock));
-        log.info("만료된 refresh token {}건 삭제", deleted);
+        LocalDateTime now = LocalDateTime.now(clock);
+        int deleted = refreshTokenRepository.deleteExpired(now);
+        // 쓴 토큰은 재사용(탈취) 감지용으로 하루만 둔다
+        int rotated = refreshTokenRepository.deleteRotatedBefore(now.minusDays(1));
+        log.info("만료된 refresh token {}건, 하루 지난 사용한 토큰 {}건 삭제", deleted, rotated);
     }
 }

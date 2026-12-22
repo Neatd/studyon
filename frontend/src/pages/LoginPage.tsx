@@ -1,13 +1,15 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useForm } from 'react-hook-form'
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router'
 import { toast } from 'sonner'
 import { z } from 'zod'
 import { getErrorMessage } from '@/api/client'
 import { useLogin } from '@/api/mutations'
 import { SocialLoginButtons } from '@/components/SocialLoginButtons'
+import { isTwoFactorChallenge } from '@/api/types'
 import { Button, Card, Field, Input } from '@/components/ui'
+import { TwoFactorStep } from '@/features/security/TwoFactorStep'
 
 const schema = z.object({
   email: z.email('이메일 형식이 아닙니다.'),
@@ -30,7 +32,28 @@ export default function LoginPage() {
     formState: { errors },
   } = useForm<FormValues>({ resolver: zodResolver(schema) })
 
-  const onSubmit = handleSubmit((values) => login.mutate(values, { onSuccess: () => navigate(from, { replace: true }) }))
+  const [challenge, setChallenge] = useState<string | null>(null)
+  const onSubmit = handleSubmit((values) =>
+    login.mutate(values, {
+      onSuccess: (data) => (isTwoFactorChallenge(data) ? setChallenge(data.challenge) : navigate(from, { replace: true })),
+    }),
+  )
+
+  if (challenge) {
+    return (
+      <div className="mx-auto max-w-md pt-8">
+        <h1 className="text-center text-2xl font-bold">로그인</h1>
+        <TwoFactorStep
+          challenge={challenge}
+          onDone={() => navigate(from, { replace: true })}
+          onRestart={() => {
+            setChallenge(null)
+            login.reset()
+          }}
+        />
+      </div>
+    )
+  }
 
   return (
     <div className="mx-auto max-w-md pt-8">

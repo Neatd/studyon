@@ -2,6 +2,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useAuthStore } from '@/stores/auth'
 import { api } from './client'
 import { keys } from './queries'
+import { isTwoFactorChallenge } from './types'
 import type {
   AttemptResult,
   ChallengeMetric,
@@ -30,6 +31,9 @@ import type {
   StudyRequest,
   Subject,
   TokenResponse,
+  LoginResponse,
+  RecoveryCodes,
+  TwoFactorSetup,
   TogetherState,
   ExamPrep,
   VideoToken,
@@ -37,12 +41,77 @@ import type {
 
 // ── 인증 ──────────────────────────────────────────────
 
+/** 비밀번호 로그인. 2단계 인증이 켜진 계정이면 토큰 대신 challenge 가 온다. */
 export function useLogin() {
   const setSession = useAuthStore((s) => s.setSession)
   return useMutation({
     mutationFn: async (body: { email: string; password: string }) =>
-      (await api.post<TokenResponse>('/auth/login', body)).data,
+      (await api.post<LoginResponse>('/auth/login', body)).data,
+    onSuccess: (data) => {
+      if (!isTwoFactorChallenge(data)) setSession(data.accessToken, data.member)
+    },
+  })
+}
+
+/** 로그인 2단계: 인증 앱 6자리 코드 또는 복구 코드 */
+export function useTwoFactorLogin() {
+  const setSession = useAuthStore((s) => s.setSession)
+  return useMutation({
+    mutationFn: async (body: { challenge: string; code: string }) =>
+      (await api.post<TokenResponse>('/auth/2fa', body)).data,
     onSuccess: (data) => setSession(data.accessToken, data.member),
+  })
+}
+
+// ── 계정 보안 ──────────────────────────────────────────
+
+export function useTwoFactorSetup() {
+  return useMutation({
+    mutationFn: async () => (await api.post<TwoFactorSetup>('/me/security/2fa/setup')).data,
+  })
+}
+
+export function useEnableTwoFactor() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async (code: string) => (await api.post<RecoveryCodes>('/me/security/2fa/enable', { code })).data,
+    onSuccess: () => qc.invalidateQueries({ queryKey: keys.twoFactor }),
+  })
+}
+
+export function useDisableTwoFactor() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async (code: string) => {
+      await api.post('/me/security/2fa/disable', { code })
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: keys.twoFactor }),
+  })
+}
+
+export function useRegenerateRecoveryCodes() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async (code: string) => (await api.post<RecoveryCodes>('/me/security/2fa/recovery-codes', { code })).data,
+    onSuccess: () => qc.invalidateQueries({ queryKey: keys.twoFactor }),
+  })
+}
+
+export function useRevokeSession() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async (id: string) => {
+      await api.delete(`/me/security/sessions/${encodeURIComponent(id)}`)
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: keys.sessions }),
+  })
+}
+
+export function useRevokeOtherSessions() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async () => (await api.delete<{ revoked: number }>('/me/security/sessions')).data,
+    onSuccess: () => qc.invalidateQueries({ queryKey: keys.sessions }),
   })
 }
 

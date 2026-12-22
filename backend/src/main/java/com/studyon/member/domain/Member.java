@@ -135,6 +135,47 @@ public class Member extends BaseTimeEntity {
         }
     }
 
+    // ── 2단계 인증 (비밀키는 SecretBox 로 암호화된 값) ──
+
+    @Column(name = "totp_secret", length = 200)
+    private String totpSecret;
+
+    @Column(name = "totp_pending_secret", length = 200)
+    private String totpPendingSecret;
+
+    @Column(name = "totp_enabled_at")
+    private LocalDateTime totpEnabledAt;
+
+    /** 마지막으로 인정한 TOTP 시간 칸 (같은 코드 재사용 방지) */
+    @Column(name = "totp_last_step")
+    private Long totpLastStep;
+
+    public boolean isTwoFactorEnabled() {
+        return totpSecret != null;
+    }
+
+    public void startTwoFactorSetup(String sealedSecret) {
+        this.totpPendingSecret = sealedSecret;
+    }
+
+    public void enableTwoFactor(LocalDateTime now, long usedStep) {
+        this.totpSecret = totpPendingSecret;
+        this.totpPendingSecret = null;
+        this.totpEnabledAt = now;
+        this.totpLastStep = usedStep;
+    }
+
+    public void useTotpStep(long step) {
+        this.totpLastStep = step;
+    }
+
+    public void disableTwoFactor() {
+        this.totpSecret = null;
+        this.totpPendingSecret = null;
+        this.totpEnabledAt = null;
+        this.totpLastStep = null;
+    }
+
     public void recordLogin(LocalDateTime at) {
         this.lastLoginAt = at;
     }

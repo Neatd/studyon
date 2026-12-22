@@ -46,6 +46,13 @@ public final class AuthDtos {
     }
 
     /** 서비스 내부 → 컨트롤러 전달용 (refresh 원문은 쿠키로만 사용) */
+    /** 비밀번호는 맞았고 2단계 인증 코드가 더 필요할 때의 로그인 응답 (토큰·쿠키 없음) */
+    public record TwoFactorChallenge(boolean twoFactorRequired, String challenge, long expiresIn) {
+    }
+
+    public record TwoFactorLoginRequest(@NotBlank String challenge, @NotBlank String code) {
+    }
+
     public record IssuedTokens(
             TokenResponse body,
             String refreshToken

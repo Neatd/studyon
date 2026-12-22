@@ -7,6 +7,11 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.security.oauth2.jwt.JwtEncoder;
+import org.springframework.security.oauth2.core.DelegatingOAuth2TokenValidator;
+import org.springframework.security.oauth2.core.OAuth2Error;
+import org.springframework.security.oauth2.core.OAuth2TokenValidator;
+import org.springframework.security.oauth2.core.OAuth2TokenValidatorResult;
+import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.jwt.JwtValidators;
 import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
 import org.springframework.security.oauth2.jwt.NimbusJwtEncoder;
@@ -28,11 +33,16 @@ public class JwtConfig {
     }
 
     @Bean
-    public JwtDecoder jwtDecoder(AppProperties properties) {
+    public JwtDecoder jwtDecoder(AppProperties properties, RevokedSessions revokedSessions) {
         NimbusJwtDecoder decoder = NimbusJwtDecoder.withSecretKey(secretKey(properties.jwt().secret()))
                 .macAlgorithm(MacAlgorithm.HS256)
                 .build();
-        decoder.setJwtValidator(JwtValidators.createDefaultWithIssuer(properties.jwt().issuer()));
+        // 로그아웃시킨 기기(세션)의 토큰은 만료 전이라도 거절 (RevokedSessions)
+        OAuth2TokenValidator<Jwt> notRevoked = jwt -> revokedSessions.isRevoked(jwt.getClaimAsString(AccessTokenProvider.SESSION_CLAIM))
+                ? OAuth2TokenValidatorResult.failure(new OAuth2Error("invalid_token", "로그아웃된 기기예요.", null))
+                : OAuth2TokenValidatorResult.success();
+        decoder.setJwtValidator(new DelegatingOAuth2TokenValidator<>(
+                JwtValidators.createDefaultWithIssuer(properties.jwt().issuer()), notRevoked));
         return decoder;
     }
 

@@ -86,6 +86,14 @@ public enum ErrorCode {
     TOO_MANY_CHALLENGES(HttpStatus.CONFLICT, "진행 중인 챌린지는 스터디당 3개까지예요."),
     NOT_CHALLENGE_OWNER(HttpStatus.FORBIDDEN, "만든 사람이나 스터디장만 챌린지를 지울 수 있어요."),
 
+    // 계정 보안
+    TWO_FACTOR_INVALID_CODE(HttpStatus.BAD_REQUEST, "코드가 맞지 않아요. 인증 앱의 6자리 코드(또는 복구 코드)를 다시 확인해 주세요."),
+    TWO_FACTOR_CHALLENGE_EXPIRED(HttpStatus.UNAUTHORIZED, "로그인 시간이 지났어요. 처음부터 다시 로그인해 주세요."),
+    TWO_FACTOR_ALREADY_ENABLED(HttpStatus.CONFLICT, "2단계 인증이 이미 켜져 있어요."),
+    TWO_FACTOR_NOT_ENABLED(HttpStatus.BAD_REQUEST, "2단계 인증이 꺼져 있어요."),
+    TWO_FACTOR_SETUP_REQUIRED(HttpStatus.BAD_REQUEST, "먼저 QR 코드를 받아 인증 앱에 등록해 주세요."),
+    SESSION_NOT_FOUND(HttpStatus.NOT_FOUND, "이미 로그아웃된 기기예요."),
+
     // 함께 집중
     TOGETHER_ALREADY_RUNNING(HttpStatus.CONFLICT, "이미 함께 집중이 진행 중이에요. 들어가서 같이 해요!"),
     TOGETHER_NOT_RUNNING(HttpStatus.NOT_FOUND, "진행 중인 함께 집중이 없어요."),

@@ -572,3 +572,49 @@ test('시험 대비: 시험에 노트북을 연결하면 준비도와 일정이 
   await expect(today.getByRole('button', { name: '이어서 풀기' })).toBeVisible()
   await expect(page.getByRole('list', { name: '모의고사 점수' })).toContainText('안 풂')
 })
+
+test('계정 보안: 인증 앱으로 2단계 인증을 켜고 복구 코드를 받고, 모르는 기기를 로그아웃시킨다', async ({ page }) => {
+  await mockApi(page)
+  await loginAs(page)
+  await page.goto('/my/profile#security')
+
+  await expect(page.getByRole('heading', { name: '2단계 인증' })).toBeVisible()
+  await page.getByRole('button', { name: '켜기', exact: true }).click()
+  await expect(page.getByRole('img', { name: '인증 앱에 등록할 QR 코드' })).toBeVisible()
+  await expect(page.getByTestId('totp-secret')).toHaveText('JBSW Y3DP EHPK 3PXP JBSW Y3DP EHPK 3PXP')
+  await page.getByLabel('인증 코드').fill('000000')
+  await page.getByRole('button', { name: '확인하고 켜기' }).click()
+  await expect(page.getByText('인증 코드가 맞지 않아요')).toBeVisible()
+  await page.getByLabel('인증 코드').fill('123456')
+  await page.getByRole('button', { name: '확인하고 켜기' }).click()
+  await expect(page.getByTestId('recovery-codes').getByRole('listitem')).toHaveCount(10)
+  await page.getByRole('button', { name: '저장했어요' }).click()
+  await expect(page.getByText('사용 중')).toBeVisible()
+  await expect(page.getByText(/남은 복구 코드 10개/)).toBeVisible()
+
+  // 로그인한 기기: 이 기기 표시, 아이폰 로그아웃
+  const devices = page.getByRole('list', { name: '로그인한 기기 목록' })
+  await expect(devices.getByRole('listitem')).toHaveCount(2)
+  await expect(devices.getByText('이 기기')).toBeVisible()
+  await page.getByRole('button', { name: 'Safari · iPhone 로그아웃' }).click()
+  await expect(devices.getByRole('listitem')).toHaveCount(1)
+  await expect(page.getByRole('button', { name: '다른 기기 모두 로그아웃' })).toHaveCount(0)
+})
+
+test('2단계 인증이 켜진 계정은 비밀번호 다음에 인증 코드를 묻고, 복구 코드로도 들어갈 수 있다', async ({ page }) => {
+  await mockApi(page, { twoFactor: true })
+  await page.goto('/login')
+  await page.getByLabel('이메일').fill('tester@studyon.dev')
+  await page.getByLabel('비밀번호').fill('password1234')
+  await page.getByRole('button', { name: '로그인' }).last().click()
+
+  await expect(page.getByRole('heading', { name: '2단계 인증' })).toBeVisible()
+  await page.getByLabel('인증 코드').fill('999999')
+  await page.getByRole('button', { name: '확인' }).click()
+  await expect(page.getByText('인증 코드가 맞지 않아요')).toBeVisible()
+
+  await page.getByRole('button', { name: /복구 코드로 입력/ }).click()
+  await page.getByLabel('복구 코드').fill('ABCDE-FGHIJ')
+  await page.getByRole('button', { name: '확인' }).click()
+  await expect(page.getByRole('heading', { name: /안녕하세요, 테스터님/ })).toBeVisible()
+})

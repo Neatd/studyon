@@ -28,6 +28,10 @@ public final class NotificationEvents {
                                    String goal, int days) {
     }
 
+    /** 계정 보안 알림: 앱 안 알림 + (실제 이메일이 있는 계정이면) 메일. link 는 보안 설정 */
+    public record SecurityNotice(Long memberId, String email, String title, String body) {
+    }
+
     public record SystemAlert(Long memberId, String title, String body) {
     }
 

@@ -2,6 +2,8 @@ package com.studyon.member.service;
 
 import com.studyon.ai.AiUsageRepository;
 import com.studyon.auth.domain.RefreshTokenRepository;
+import com.studyon.auth.security.KnownDeviceRepository;
+import com.studyon.auth.security.RecoveryCodeRepository;
 import com.studyon.auth.password.PasswordResetTokenRepository;
 import com.studyon.coach.domain.CoachReportRepository;
 import com.studyon.flashcard.service.FlashcardService;
@@ -47,6 +49,8 @@ public class MemberService {
 
     private final MemberRepository memberRepository;
     private final RefreshTokenRepository refreshTokenRepository;
+    private final RecoveryCodeRepository recoveryCodeRepository;
+    private final KnownDeviceRepository knownDeviceRepository;
     private final CoachReportRepository coachReportRepository;
     private final StudyRepository studyRepository;
     private final StudyMemberRepository studyMemberRepository;
@@ -122,6 +126,8 @@ public class MemberService {
 
         refreshTokenRepository.deleteAllByMemberId(memberId);
         passwordResetTokenRepository.deleteAllByMemberId(memberId);
+        recoveryCodeRepository.deleteAllByMemberId(memberId);
+        knownDeviceRepository.deleteAllByMemberId(memberId);
         notificationRepository.deleteAllByMemberId(memberId);
         notebookService.deleteAllOf(memberId);      // 노트북·자료·채팅·가이드·문제집 (이벤트로 연쇄 삭제)
         flashcardService.deleteAllOf(memberId);

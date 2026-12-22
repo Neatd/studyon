@@ -13,8 +13,10 @@ import com.studyon.notification.service.NotificationEvents.PostCreated;
 import com.studyon.notification.service.NotificationEvents.QuizShared;
 import com.studyon.notification.service.NotificationEvents.TogetherStarted;
 import com.studyon.notification.service.NotificationEvents.StudyJoined;
+import com.studyon.notification.service.NotificationEvents.SecurityNotice;
 import com.studyon.notification.service.NotificationEvents.SystemAlert;
 import com.studyon.notification.service.NotificationEvents.WeeklyReportReady;
+import com.studyon.global.mail.MailService;
 import com.studyon.push.PushMessage;
 import com.studyon.push.PushService;
 import com.studyon.study.domain.StudyMemberRepository;
@@ -32,6 +34,8 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 /**
  * 앱 안 알림.
@@ -50,6 +54,7 @@ public class NotificationService {
     private final NotificationRepository notificationRepository;
     private final StudyMemberRepository studyMemberRepository;
     private final PushService pushService;
+    private final MailService mailService;
     private final Clock clock;
 
     public record NotificationResponse(Long id, NotificationType type, String title, String body, String link,
@@ -180,6 +185,19 @@ public class NotificationService {
     public void deleteOld() {
         int deleted = notificationRepository.deleteOlderThan(LocalDateTime.now(clock).minusDays(RETENTION_DAYS));
         log.info("{}일 지난 알림 {}건 삭제", RETENTION_DAYS, deleted);
+    }
+
+    private static final ExecutorService mailExecutor = Executors.newVirtualThreadPerTaskExecutor();
+
+    /** 소셜 가입의 자리표시 주소(…@social.studyon)로는 메일을 보내지 않는다 */
+    @EventListener
+    public void on(SecurityNotice e) {
+        save(e.memberId(), NotificationType.SECURITY, e.title(), e.body(), "/my/profile#security");
+        if (e.email() != null && !e.email().endsWith("@social.studyon")) {
+            // 메일 서버가 느려도 로그인·토큰 갱신 응답을 붙잡지 않게 따로 보낸다
+            String text = e.body() + "\n\n본인이 아니라면 바로 비밀번호를 바꾸고, 내 정보 > 보안에서 모르는 기기를 로그아웃해 주세요.";
+            mailExecutor.execute(() -> mailService.send(e.email(), "[StudyOn] " + e.title(), text));
+        }
     }
 
     private void save(Long memberId, NotificationType type, String title, String body, String link) {
