@@ -140,7 +140,7 @@ jobs:
             | grep -E '^(jvm_memory_(used|max)_bytes[{][^}]*area="heap"|hikaricp_connections_(active|pending|max)[{]|jvm_gc_pause_seconds_(count|sum)[{]|jvm_threads_live_threads|process_cpu_usage)' \
             >> "$GITHUB_STEP_SUMMARY" || true
           echo '```' >> "$GITHUB_STEP_SUMMARY"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: loadtest-results
